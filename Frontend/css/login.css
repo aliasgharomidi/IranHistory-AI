@@ -1,0 +1,346 @@
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    width: 100%;
+    min-height: 100vh;
+    min-height: 100dvh;
+    background-image: url("images/iranian_heritage_persepolis.png");
+    background-size: 170%;
+    background-position: center;
+    background-repeat: no-repeat;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-family: Tahoma;
+    padding: 25px 15px;
+}
+
+.login-container {
+    width: 400px;
+    max-width: 100%;
+    padding: 35px;
+    background: rgba(35, 29, 22, 0.75);
+    backdrop-filter: blur(15px);
+    border: 1px solid rgba(224, 190, 127, 0.5);
+    border-radius: 22px;
+    text-align: center;
+    color: white;
+}
+
+.login-container h1 {
+    font-size: 25px;
+    margin-bottom: 12px;
+    color: #f3dba8;
+}
+
+.login-container p {
+    font-size: 14px;
+    margin-bottom: 25px;
+}
+
+.login-container .login-register {
+    position: relative;
+    bottom: -28px;
+}
+
+.login-container input {
+    width: 100%;
+    height: 45px;
+    margin-bottom: 15px;
+    padding: 10px;
+    border: 1px solid rgba(224, 190, 127, 0.5);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.1);
+    color: white;
+    font-family: Tahoma;
+    outline: none;
+}
+
+.login-container input::placeholder {
+    color: #ddd0b8;
+}
+
+.login-container button {
+    width: 100%;
+    height: 45px;
+    margin-top: 5px;
+    background: #d6ad60;
+    border: none;
+    border-radius: 10px;
+    font-family: Tahoma;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.login-container a {
+    color: #f3dba8;
+    text-decoration: none;
+}
+
+.login-message-overlay {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.65);
+    justify-content: center;
+    align-items: center;
+    z-index: 100;
+}
+
+.login-message-content {
+    width: 320px;
+    max-width: calc(100% - 30px);
+    padding: 30px;
+    text-align: center;
+    background: #30251c;
+    border: 1px solid #d6ad60;
+    border-radius: 18px;
+    color: #f3dba8;
+}
+
+.login-message-content h2 {
+    margin-bottom: 15px;
+}
+
+.login-message-content p {
+    line-height: 2;
+    margin-bottom: 20px;
+}
+
+.login-account-buttons button i {
+    font-size: 20px;
+}
+
+.login-account-buttons button:hover {
+    background-color: #D4AF65;
+    color: #1A0D06;
+    box-shadow: 0 0 12px #D4AF65;
+}
+
+.login-account-buttons::after {
+    content: "";
+    position: absolute;
+    right: -30px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 2px;
+    height: 55px;
+    background-color: #D4AF65;
+}
+
+.login-language-dropdown {
+    position: absolute;
+    top: 30px;
+    right: 15px;
+    width: 190px;
+    z-index: 100;
+    font-family: Tahoma;
+}
+
+.login-language-button {
+    width: 100%;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    background: rgba(25, 17, 10, 0.95);
+    color: #f3dba8;
+    border: 1px solid #d6ad60;
+    border-radius: 25px;
+    font-family: Tahoma;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.login-language-button:hover {
+    background: #352416;
+}
+
+.login-language-options {
+    display: none;
+    position: absolute;
+    top: 52px;
+    right: 0;
+    width: 100%;
+    background: rgba(25, 17, 10, 0.97);
+    border: 1px solid #d6ad60;
+    border-radius: 15px;
+    padding: 5px 10px;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+}
+
+.login-language-options.show {
+    display: block;
+}
+
+.login-language-option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 13px 5px;
+    cursor: pointer;
+    border-bottom: 1px solid rgba(214, 173, 96, 0.5);
+    transition: 0.3s;
+}
+
+.login-language-option:last-child {
+    border-bottom: none;
+}
+
+.login-language-option:hover {
+    background: rgba(214, 173, 96, 0.15);
+    border-radius: 8px;
+}
+
+.login-language-flag {
+    font-size: 25px;
+}
+
+.login-language-symbol img {
+    width: 30px;
+    text-align: center;
+    font-size: 28px;
+    color: #d6ad60;
+}
+
+.login-language-info {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    color: #f3dba8;
+}
+
+.login-language-info strong {
+    font-size: 14px;
+}
+
+.login-language-info small {
+    font-size: 10px;
+    color: #c4a878;
+}
+
+
+@media (min-width: 601px) and (max-width: 1024px) and (orientation: portrait) {
+    body {
+        background-size: cover;
+        padding: 100px 35px 35px;
+    }
+
+    .login-container {
+        width: 460px;
+        max-width: 85%;
+        padding: 42px;
+    }
+
+    .login-container h1 {
+        font-size: 29px;
+    }
+
+    .login-container p {
+        font-size: 16px;
+        line-height: 2;
+    }
+
+    .login-container input,
+    .login-container button {
+        height: 52px;
+        font-size: 16px;
+    }
+
+    .login-language-dropdown {
+        top: 25px;
+        right: 25px;
+        width: 200px;
+    }
+
+    .login-language-button {
+        height: 52px;
+        font-size: 16px;
+    }
+}
+
+
+@media (min-width: 601px) and (max-width: 1366px) and (orientation: landscape) {
+    body {
+        background-size: cover;
+        padding: 25px 40px;
+    }
+
+    .login-container {
+        width: 430px;
+        padding: 30px 38px;
+    }
+
+    .login-language-dropdown {
+        top: 20px;
+        right: 25px;
+        width: 180px;
+    }
+}
+
+
+@media (max-width: 600px) {
+    body {
+        background-size: cover;
+        background-position: center;
+        padding: 85px 18px 25px;
+    }
+
+    .login-container {
+        width: 100%;
+        max-width: 380px;
+        padding: 28px 22px;
+        border-radius: 18px;
+    }
+
+    .login-container h1 {
+        font-size: 22px;
+    }
+
+    .login-container p {
+        font-size: 13px;
+        line-height: 1.8;
+    }
+
+    .login-language-dropdown {
+        top: 18px;
+        right: 18px;
+        width: 155px;
+    }
+
+    .login-language-button {
+        height: 42px;
+        font-size: 13px;
+    }
+
+    .login-language-options {
+        top: 46px;
+    }
+
+    .login-container .login-register {
+        bottom: -15px;
+    }
+}
+
+@media (max-width: 380px) {
+    .login-container {
+        padding: 24px 16px;
+    }
+
+    .login-container h1 {
+        font-size: 20px;
+    }
+
+    .login-language-dropdown {
+        width: 140px;
+    }
+}

@@ -1,0 +1,954 @@
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html, body {
+    width: 100%;
+    min-height: 100%;
+    background-color: #101827;
+}
+
+body {
+    background-image: url("images/iranian_heritage_persepolis.png");
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+    background-color: #101827;
+    width: 100%;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow-x: hidden;
+}
+
+body.checking-account #guestButtons,
+body.checking-account #userAccount {
+    visibility: hidden !important;
+}
+
+.background {
+    width: 100%;
+    min-height: 100vh;
+    background-image: url("images/iranian_heritage_persepolis.png");
+    background-size: 170%;
+    background-position: center;
+    background-repeat: no-repeat;
+}
+
+.header {
+    width: 97%;
+    min-height: 85px;
+    position: absolute;
+    top: 15px;
+    left: 1.5%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 25px;
+    direction: ltr;
+    background: rgba(25, 22, 19, 0.94);
+    border: 5px solid rgba(220, 177, 99, 0.8);
+    border-radius: 40px;
+    z-index: 20;
+    box-shadow: 0 5px 20px rgba(0, 0, 0, 0.3);
+}
+
+.logo {
+    position: absolute;
+    right: 20px;
+    top: 50%;
+    direction: rtl;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+
+.logo img {
+    width: 165px;
+}
+
+.logo-text h2 {
+    font-family: Georgia;
+    font-size: 30px;
+    font-weight: bold;
+    color: #D4AF65;
+    margin: 0;
+    letter-spacing: 1px;
+}
+
+.menu {
+    display: flex;
+    align-items: center;
+    gap: 35px;
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+}
+
+.menu a {
+    text-decoration: none;
+    color: #D4AF65;
+    font-size: 17px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 0;
+    position: relative;
+}
+
+.menu a i {
+    font-size: 23px;
+}
+
+.menu a:hover {
+    color: #FFFFFF;
+}
+
+.menu .active:after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    right: -5px;
+    width: 140%;
+    height: 3px;
+    background-color: #D4AF65;
+}
+
+.account-buttons {
+    position: absolute;
+    left: 40px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    gap: 18px;
+}
+
+.account-buttons a {
+    text-decoration: none;
+}
+
+.account-buttons button {
+    background: transparent;
+    color: #D4AF65;
+    border: 2px solid #D4AF65;
+    border-radius: 20px;
+    padding: 14px 18px;
+    font-size: 17px;
+    font-family: Arial;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+.account-buttons button i {
+    font-size: 20px;
+}
+
+.account-buttons button:hover {
+    background-color: #D4AF65;
+    color: #1A0D06;
+    box-shadow: 0 0 12px #D4AF65;
+}
+
+.account-buttons::after {
+    content: "";
+    position: absolute;
+    right: -15px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 2px;
+    height: 55px;
+    background-color: #D4AF65;
+}
+
+.language-dropdown {
+    position: absolute;
+    top: 100px;
+    right: 15px;
+    width: 190px;
+    z-index: 100;
+    font-family: Tahoma;
+}
+
+.language-button {
+    width: 100%;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    background: rgba(25, 17, 10, 0.95);
+    color: #f3dba8;
+    border: 1px solid #d6ad60;
+    border-radius: 25px;
+    font-family: Tahoma;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.language-button:hover {
+    background: #352416;
+}
+
+.language-options {
+    display: none;
+    position: absolute;
+    top: 52px;
+    right: 0;
+    width: 100%;
+    background: rgba(25, 17, 10, 0.97);
+    border: 1px solid #d6ad60;
+    border-radius: 15px;
+    padding: 5px 10px;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+}
+
+.language-options.show {
+    display: block;
+}
+
+.language-option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 13px 5px;
+    cursor: pointer;
+    border-bottom: 1px solid rgba(214, 173, 96, 0.5);
+    transition: 0.3s;
+}
+
+.language-option:last-child {
+    border-bottom: none;
+}
+
+.language-option:hover {
+    background: rgba(214, 173, 96, 0.15);
+    border-radius: 8px;
+}
+
+.language-flag {
+    font-size: 25px;
+}
+
+.language-symbol img {
+    width: 30px;
+    text-align: center;
+    font-size: 28px;
+    color: #d6ad60;
+}
+
+.language-info {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    color: #f3dba8;
+}
+
+.language-info strong {
+    font-size: 14px;
+}
+
+.language-info small {
+    font-size: 10px;
+    color: #c4a878;
+}
+
+.chat-container {
+    position: absolute;
+    top: 45%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 650px;
+    text-align: center;
+    color: white;
+}
+
+.chat-container h1 {
+    font-size: 32px;
+    margin-bottom: 15px;
+}
+
+.chat-container p {
+    font-size: 17px;
+    margin-bottom: 30px;
+    color: #eeeeee;
+}
+
+.chat-box {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 65px;
+    padding: 15px;
+    background: rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(15px);
+    -webkit-backdrop-filter: blur(15px);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 22px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+}
+
+.chat-box textarea {
+    flex: 1;
+    min-width: 0;
+    height: 45px;
+    padding: 10px;
+    background: transparent;
+    border: none;
+    outline: none;
+    resize: none;
+    color: rgb(0, 0, 0);
+    font-size: 16px;
+    font-family: Tahoma;
+}
+
+.chat-box textarea::placeholder {
+    color: rgba(255, 255, 255, 0.75);
+}
+
+.chat-box button {
+    width: 45px;
+    height: 45px;
+    flex-shrink: 0;
+    border: none;
+    border-radius: 14px;
+    background: #d6ad60;
+    color: #17243b;
+    font-size: 28px;
+    cursor: pointer;
+}
+
+.upload-btn {
+    flex-shrink: 0;
+    font-size: 24px;
+    cursor: pointer;
+    margin-left: 10px;
+    margin-right: 10px;
+}
+
+.user-account {
+    position: relative;
+}
+
+.profile-circle {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    border: 2px solid #c9a45c;
+    background: linear-gradient(135deg, #e6c77e, #a47c39);
+    color: #17243b;
+    font-size: 22px;
+    font-weight: bold;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: 0.3s;
+}
+
+.profile-circle:hover {
+    transform: scale(1.08);
+    box-shadow: 0 0 12px #c9a45c;
+}
+
+.account-menu {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    width: 240px;
+    padding: 15px;
+    background: #17243b;
+    border: 1px solid #d7b56d;
+    border-radius: 10px;
+    z-index: 1000;
+    box-shadow: 0 5px 20px rgba(0, 0, 0, 0.3);
+}
+
+.account-menu.show {
+    display: block;
+}
+
+.user-account:hover .account-menu {
+    display: block;
+}
+
+.chat-profile {
+    position: relative;
+    width: 100%;
+}
+
+.profile-menu-button {
+    width: 100%;
+    padding: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: transparent;
+    border: 1px solid #c9a64b;
+    border-radius: 8px;
+    color: white;
+    font-family: Tahoma;
+    cursor: pointer;
+}
+
+.profile-menu-button:hover {
+    background: rgba(201, 166, 75, 0.2);
+}
+
+.profile-menu {
+    display: none;
+    width: 100%;
+    margin-top: 8px;
+    padding: 12px;
+    background: #101d32;
+    border: 1px solid #c9a64b;
+    border-radius: 10px;
+}
+
+.profile-menu.show {
+    display: block;
+}
+
+.chat-profile-name {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    color: #ddd;
+    font-size: 13px;
+}
+
+.chat-profile-name strong {
+    color: #d8b45a;
+    direction: ltr;
+    overflow-wrap: anywhere;
+}
+
+.account-menu-top {
+    display: flex;
+    align-items: center;
+    flex-direction: row;
+    direction: rtl;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.menu-avatar {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: #d7b56d;
+    color: #17243b;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 19px;
+    font-weight: bold;
+    order: 1;
+}
+
+.account-username {
+    color: white;
+    font-size: 16px;
+    flex: 1;
+    text-align: right;
+    order: 2;
+}
+
+.account-menu-top a {
+    flex-basis: 100%;
+    order: 3;
+    color: #e5c27b;
+    font-size: 15px;
+    text-decoration: none;
+    padding: 12px 5px;
+    border-top: 1px solid rgba(255,255,255,0.15);
+}
+
+.account-menu button {
+    display: block;
+    width: 85%;
+    margin: 8px auto 0;
+    padding: 10px;
+    font-size: 15px;
+    background: transparent;
+    border: 1px solid #d7b56d;
+    border-radius: 6px;
+    color: white;
+    cursor: pointer;
+}
+
+
+
+@media screen and (max-width: 1024px) {
+    body {
+        background-attachment: scroll;
+        background-size: cover;
+        background-position: center top;
+    }
+
+    .header {
+        width: 95%;
+    }
+
+    .chat-container {
+        width: 85%;
+    }
+
+    .chat-box {
+        width: 100%;
+    }
+}
+
+
+
+@media screen and (max-width: 768px) {
+    html, body {
+        width: 100%;
+        min-height: 100%;
+        background-color: #101827;
+    }
+
+    body {
+        min-height: 100vh;
+        min-height: 100dvh;
+        background-image: url("images/iranian_heritage_persepolis.png");
+        background-size: cover;
+        background-position: center top;
+        background-repeat: no-repeat;
+        background-attachment: scroll;
+        overflow-x: hidden;
+    }
+
+    .background {
+        width: 100%;
+        min-height: 100vh;
+        min-height: 100dvh;
+        background-image: none;
+        background-color: transparent;
+        padding-top: 1px;
+        padding-bottom: 18px;
+    }
+
+    .header {
+        position: relative;
+        top: auto;
+        left: auto;
+        width: calc(100% - 20px);
+        min-height: 0;
+        margin: 12px auto 0;
+        padding: 15px 12px;
+        border-width: 2px;
+        border-radius: 22px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 14px;
+    }
+
+    .logo {
+        position: static;
+        transform: none;
+        justify-content: center;
+        gap: 8px;
+        width: 100%;
+    }
+
+    .logo img {
+        width: 65px;
+    }
+
+    .logo-text h2 {
+        font-size: clamp(17px, 4vw, 23px);
+        letter-spacing: 0;
+    }
+
+    .menu {
+        position: static;
+        transform: none;
+        width: 100%;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px 20px;
+        order: 2;
+    }
+
+    .menu a {
+        font-size: 14px;
+        padding: 7px 2px;
+        gap: 6px;
+    }
+
+    .menu a i {
+        font-size: 18px;
+    }
+
+    .menu .active:after {
+        right: 0;
+        width: 100%;
+        height: 2px;
+    }
+
+    .account-buttons {
+        position: static;
+        transform: none;
+        width: 100%;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        order: 3;
+    }
+
+    .account-buttons button {
+        padding: 9px 12px;
+        font-size: 13px;
+        gap: 6px;
+    }
+
+    .account-buttons button i {
+        font-size: 16px;
+    }
+
+    .account-buttons::after {
+        display: none;
+    }
+
+    .user-account {
+        margin: 0 auto;
+    }
+
+    .profile-circle {
+        width: 42px;
+        height: 42px;
+        font-size: 19px;
+    }
+
+    .account-menu {
+        left: 50%;
+        right: auto;
+        transform: translateX(-50%);
+        width: min(240px, calc(100vw - 40px));
+    }
+
+    .language-dropdown {
+        position: relative;
+        top: auto;
+        right: auto;
+        width: 160px;
+        margin: 10px 10px 0 auto;
+    }
+
+    .language-button {
+        height: 42px;
+        font-size: 13px;
+    }
+
+    .language-options {
+        top: 46px;
+    }
+
+    .chat-container {
+        position: relative;
+        top: auto;
+        left: auto;
+        transform: none;
+        width: calc(100% - 30px);
+        margin: 22px auto 25px;
+        padding: 0;
+    }
+
+    .chat-container h1 {
+        font-size: clamp(22px, 5vw, 28px);
+        line-height: 1.6;
+        margin-bottom: 7px;
+    }
+
+    .chat-container p {
+        font-size: 14px;
+        line-height: 1.9;
+        margin-bottom: 12px;
+    }
+
+    .chat-box {
+        width: 100%;
+        min-height: 60px;
+        height: auto;
+        padding: 8px;
+        border-radius: 16px;
+        gap: 4px;
+    }
+
+    .chat-box textarea {
+        height: 44px;
+        min-width: 0;
+        padding: 8px 5px;
+        font-size: 13px;
+    }
+
+    .chat-box button {
+        width: 40px;
+        height: 40px;
+        font-size: 23px;
+        border-radius: 12px;
+    }
+
+    .upload-btn {
+        margin: 0 5px;
+        font-size: 21px;
+    }
+
+    .mobile-navigation {
+        display: block;
+    }
+}
+
+
+
+
+@media screen and (max-width: 700px) {
+    body{
+    background-image: url("images/iranian_heritage_persepolis.png");
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+    background-color: #101827;
+    width: 100%;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow-x: hidden;
+    }
+    .header {
+        width: calc(100% - 14px);
+        margin-top: 7px;
+        padding: 12px 8px;
+        gap: 11px;
+    }
+
+    .logo img {
+        width: 52px;
+    }
+
+    .logo-text h2 {
+        font-size: 17px;
+    }
+
+    .menu {
+        gap: 5px 13px;
+    }
+
+    .menu a {
+        font-size: 12px;
+        gap: 4px;
+    }
+
+    .menu a i {
+        font-size: 15px;
+    }
+
+    .account-buttons button {
+        padding: 8px 10px;
+        font-size: 12px;
+    }
+
+    .language-dropdown {
+        width: 135px;
+        margin-top: 8px;
+    }
+
+    .chat-container {
+        width: calc(100% - 24px);
+        margin-top:-600px;
+    }
+
+    .chat-container h1 {
+        font-size: 22px;
+    }
+
+    .chat-container p {
+        font-size: 12px;
+    }
+
+    .chat-box {
+        padding: 6px;
+    }
+
+    .chat-box textarea {
+        font-size: 12px;
+        padding: 7px 3px;
+    }
+
+    .chat-box button {
+        width: 36px;
+        height: 36px;
+        font-size: 20px;
+    }
+
+    .upload-btn {
+        font-size: 19px;
+    }
+}
+
+
+
+body.english .language-dropdown {
+    right: auto;
+    left: 15px;
+}
+
+@media screen and (max-width: 768px) {
+    body.english .language-dropdown {
+        left: 10px;
+        right: auto;
+        margin-left: auto;
+        margin-right: 10px;
+    }
+}
+
+
+
+@media screen and (min-width: 740px) and (max-width: 1200px) {
+
+    body {
+        background-attachment: scroll;
+        background-size: cover;
+        background-position: center top;
+        overflow-x: hidden;
+    }
+
+    .background {
+        min-height: 100vh;
+        background-size: cover;
+        background-position: center top;
+    }
+
+    .header {
+        position: relative;
+        top: auto;
+        left: auto;
+        width: calc(100% - 40px);
+        min-height: 0;
+        margin: 20px auto 0;
+        padding: 18px 20px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
+        border-width: 3px;
+        border-radius: 25px;
+    }
+
+    .logo {
+        position: static;
+        transform: none;
+        width: 100%;
+        justify-content: center;
+        gap: 12px;
+    }
+
+    .logo img {
+        width: 85px;
+    }
+
+    .logo-text h2 {
+        font-size: 25px;
+    }
+
+    .menu {
+        position: static;
+        transform: none;
+        width: 100%;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px 30px;
+    }
+
+    .menu a {
+        font-size: 16px;
+        padding: 8px 4px;
+        white-space: nowrap;
+    }
+
+    .menu a i {
+        font-size: 19px;
+    }
+
+    .menu .active:after {
+        right: 0;
+        width: 100%;
+    }
+
+    .account-buttons {
+        position: static;
+        transform: none;
+        width: 100%;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
+    .account-buttons button {
+        padding: 10px 16px;
+        font-size: 14px;
+    }
+
+    .account-buttons::after {
+        display: none;
+    }
+
+    .user-account {
+        margin: 0 auto;
+    }
+
+    .language-dropdown {
+        position: relative;
+        top: auto;
+        right: auto;
+        width: 165px;
+        margin: 15px 20px 0 auto;
+    }
+
+    .chat-container {
+        position: relative;
+        top: -850px;
+        left: auto;
+        transform: none;
+        width: min(75%, 650px);
+        margin: 65px auto 40px;
+    }
+
+    .chat-container h1 {
+        font-size: 30px;
+    }
+
+    .chat-container p {
+        font-size: 16px;
+        margin-bottom: 25px;
+    }
+
+    .chat-box {
+        width: 100%;
+    }
+
+    body.english .language-dropdown {
+        left: auto;
+        right: auto;
+        margin-left: 20px;
+        margin-right: auto;
+    }
+}

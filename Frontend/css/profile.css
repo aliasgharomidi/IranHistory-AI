@@ -1,0 +1,124 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+   background-image:
+        linear-gradient(rgba(8, 17, 32, 0.65), rgba(8, 17, 32, 0.8)),
+    url("./images/iranian_heritage_persepolis.png");
+
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+    min-height: 100vh;
+}
+
+.profile-container {
+    width: 100%;
+    max-width: 650px;
+    margin: auto;
+}
+
+.back-button {
+    display: inline-block;
+    color: #e4c27a;
+    text-decoration: none;
+    margin-bottom: 25px;
+}
+
+.back-button:hover {
+    color: white;
+}
+
+.profile-header {
+    text-align: center;
+    margin-bottom: 30px;
+}
+
+.profile-avatar {
+    width: 85px;
+    height: 85px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #e6c77e, #94713a);
+    color: #17243b;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 15px;
+    font-size: 35px;
+    font-weight: bold;
+    border: 3px solid #c9a45c;
+}
+
+.profile-header h1 {
+    color: #e4c27a;
+    margin-bottom: 10px;
+}
+
+.profile-header p {
+    color: #b8c2d1;
+}
+
+.profile-card {
+    background: #17243b;
+    border: 1px solid #39465c;
+    border-radius: 15px;
+    padding: 25px;
+    margin-bottom: 25px;
+    box-shadow: 0 8px 25px rgba(0,0,0,0.2);
+}
+
+.profile-card h2 {
+    color: #e4c27a;
+    font-size: 20px;
+    margin-bottom: 22px;
+}
+
+.profile-card label {
+    display: block;
+    margin: 15px 0 8px;
+    color: #e0e5ed;
+}
+
+.profile-card input {
+    width: 100%;
+    padding: 13px;
+    background: #101d32;
+    border: 1px solid #536078;
+    border-radius: 8px;
+    color: white;
+    font-size: 15px;
+    outline: none;
+}
+
+.profile-card input:focus {
+    border-color: #c9a45c;
+}
+
+.profile-card button {
+    width: 100%;
+    padding: 13px;
+    margin-top: 22px;
+    background: #c9a45c;
+    color: #17243b;
+    border: none;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+.profile-card button:hover {
+    background: #e4c27a;
+}
+
+#profileMessage,
+#passwordMessage {
+    margin-top: 15px;
+    font-size: 14px;
+    text-align: center;
+}
