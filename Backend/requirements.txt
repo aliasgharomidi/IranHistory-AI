@@ -1,0 +1,9 @@
+Flask==2.2.5
+flask-cors
+python-dotenv
+PyPDF2
+python-docx
+PyMySQL
+mysql-connector-python
+gunicorn
+openai
