@@ -1,4 +1,4 @@
-const API = "https://iranhistory-ai.ethiodeploy.xyz";
+const API = "https://iranhistory-ai.onrender.com";
 
 document.addEventListener("DOMContentLoaded", function() {
 
