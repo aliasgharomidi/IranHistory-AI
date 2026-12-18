@@ -1005,17 +1005,7 @@ function initChat() {
 
 
 
-    if (accountButton && accountMenu) {
-
-        accountButton.addEventListener("click", function(event) {
-
-            event.stopPropagation();
-
-            accountMenu.classList.toggle("show");
-
-        });
-
-    }
+  
 
 
     document.addEventListener("click", function(event) {
