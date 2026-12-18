@@ -1,4 +1,3 @@
-
 const API = "https://iranhistory-ai.onrender.com";
 
 let currentConversationId = null;
@@ -1005,7 +1004,17 @@ function initChat() {
 
 
 
-  
+    if (accountButton && accountMenu) {
+
+        accountButton.addEventListener("click", function(event) {
+
+            event.stopPropagation();
+
+            accountMenu.classList.toggle("show");
+
+        });
+
+    }
 
 
     document.addEventListener("click", function(event) {
