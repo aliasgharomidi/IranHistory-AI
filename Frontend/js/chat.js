@@ -1071,80 +1071,47 @@ function initChat() {
 
   
     fetch(API + "/profile", {
+    method: "GET",
+    credentials: "include"
+})
+.then(function(response) {
+    if (!response.ok) {
+        window.location.replace("./login.html");
+        return null;
+    }
 
-        method: "GET",
-        credentials: "include"
+    return response.json();
+})
+.then(function(user) {
+    if (!user) return;
 
-    })
+    const fullname = user.fullname || "";
+    const username = user.username || "کاربر";
 
-    .then(function(response) {
+    const initial = fullname.trim()
+        ? fullname.trim().charAt(0)
+        : username.trim().charAt(0);
 
-        if (!response.ok) {
+    if (avatarInitial) avatarInitial.textContent = initial || "؟";
+    if (menuAvatarInitial) menuAvatarInitial.textContent = initial || "؟";
+    if (menuUsername) menuUsername.textContent = username;
+    if (sidebarUsername) sidebarUsername.textContent = username;
 
-            window.location.replace("./login.html");
-            throw new Error("Login required");
+    applyLanguage(selectedLanguage);
 
-        }
+    const pendingQuestion = sessionStorage.getItem("pendingQuestion");
 
-        return response.json();
-
-    })
-
-    .then(function(user) {
-
-        const fullname = user.fullname || "";
-        const username = user.username || "کاربر";
-
-        const initial = fullname.trim()
-            ? fullname.trim().charAt(0)
-            : username.trim().charAt(0);
-
-        if (avatarInitial) {
-            avatarInitial.textContent = initial || "؟";
-        }
-
-        if (menuAvatarInitial) {
-            menuAvatarInitial.textContent = initial || "؟";
-        }
-
-        if (menuUsername) {
-            menuUsername.textContent = username;
-        }
-
-        if (sidebarUsername) {
-            sidebarUsername.textContent = username;
-        }
-
-        applyLanguage(
-            localStorage.getItem("siteLanguage") || "fa"
-        );
-
-        const pendingQuestion =
-            sessionStorage.getItem("pendingQuestion");
-
-        if (pendingQuestion) {
-
-            if (messageInput) {
-                messageInput.value = pendingQuestion;
-            }
-
-            sessionStorage.removeItem("pendingQuestion");
-
-            sendMessage();
-
-        } else {
-
-            showWelcome();
-
-        }
-
-    })
-
-    .catch(function(error) {
-
-        console.log("Profile error:", error);
-
-    });
+    if (pendingQuestion) {
+        messageInput.value = pendingQuestion;
+        sessionStorage.removeItem("pendingQuestion");
+        sendMessage();
+    } else {
+        showWelcome();
+    }
+})
+.catch(function(error) {
+    console.log("Profile error:", error);
+});
 
 }
 
