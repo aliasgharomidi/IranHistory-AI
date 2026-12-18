@@ -195,8 +195,7 @@ document.addEventListener("DOMContentLoaded", function() {
               "chatLanguage",
                localStorage.getItem("siteLanguage") || "fa"
        );
-
-        window.location.href = "https://iranhistory-ai-frontend.onrender.com/chat.html";
+            window.location.href = "./chat.html";
             
         } catch (error) {
 
