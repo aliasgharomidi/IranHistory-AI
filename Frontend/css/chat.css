@@ -932,3 +932,10 @@ body.english .language-dropdown {
 
     .sidebar.hidden { display: none; }
 }
+.account-menu {
+    display: none;
+}
+
+.account-menu.show {
+    display: block;
+}
