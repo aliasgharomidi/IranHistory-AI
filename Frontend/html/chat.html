@@ -202,42 +202,47 @@
 
 
   
+    
     <script>
-    fetch("https://iranhistory-ai.onrender.com/profile", {
-        method: "GET",
-        credentials: "include"
-    })
-    .then(function(response) {
 
-        if (!response.ok) {
-            console.log("Profile Status:", response.status);
+        fetch("https://iranhistory-ai.onrender.com/profile, {
+            method: "GET",
+            credentials: "include"
+        })
+
+        .then(function(response) {
+
+            if (!response.ok) {
+                window.location.replace("./login.html");
+                return null;
+            }
+
+            return response.json();
+
+        })
+
+        .then(function(user) {
+
+            if (!user) return;
+
             document.body.style.visibility = "visible";
-            document.body.innerHTML = "خطای تأیید ورود: " + response.status;
-            return null;
-        }
 
-        return response.json();
-    })
-    .then(function(user) {
+            var chatScript = document.createElement("script");
+            chatScript.src = "../js/chat.js";
 
-        if (!user) return;
+            document.body.appendChild(chatScript);
 
-        document.body.style.visibility = "visible";
+        })
 
-        var chatScript = document.createElement("script");
-        chatScript.src = "../js/chat.js";
-        document.body.appendChild(chatScript);
+        .catch(function(error) {
 
-    })
-    .catch(function(error) {
+            console.log("Login error:", error);
+            window.location.replace("./login.html");
 
-        console.log("Profile Error:", error);
-        document.body.style.visibility = "visible";
-        document.body.innerHTML = "خطا در ارتباط با سرور";
+        });
 
-    });
-</script>
-  
+    </script>
+    <script src="../js/chat.js"></script>
     <script src="../js/account.js"></script>
 
 </body>
