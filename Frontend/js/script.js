@@ -145,27 +145,29 @@ document.addEventListener("DOMContentLoaded", function () {
 
     function checkLogin() {
 
-        fetch(API + "/profile", {
-            method: "GET",
-            credentials: "include"
-        })
+    fetch(API + "/profile", {
+        method: "GET",
+        credentials: "include"
+    })
 
-        .then(function (response) {
+    .then(function(response) {
 
-            if (response.ok) {
-                window.location.href = "./chat.html";
-            } else {
-                window.location.href = "./login.html";
-            }
+        if (response.ok) {
+            window.location.href = "./chat.html";
+        } else {
+            window.location.href = "./login.html";
+        }
 
-        })
+    })
 
-        .catch(function () {
-            alert("ارتباط با سرور برقرار نشد.");
-        });
+    .catch(function(error) {
 
-    }
+        console.log("Login Check Error:", error);
+        alert("ارتباط با سرور برقرار نشد.");
 
+    });
+
+}
 
 
     if (chatbotLink) {
