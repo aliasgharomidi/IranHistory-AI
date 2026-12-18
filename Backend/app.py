@@ -1,6 +1,5 @@
 
 from flask import Flask, request, jsonify, session
-from flask_cors import CORS
 from db import connect_db
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
@@ -18,39 +17,49 @@ load_dotenv()
 
 app = Flask(__name__)
 
-CORS(
-    app,
-    origins=[
-        "https://iranhistory-ai-frontend.onrender.com",
-        "http://127.0.0.1:5500",
-        "http://localhost:5500",
-        "http://127.0.0.1:5501",
-        "http://localhost:5501"
-    ],
-    supports_credentials=True
-)
-
 app.secret_key = os.getenv(
     "FLASK_SECRET_KEY",
     "iran_history_ai_secret_key_2026"
 )
 
-app.config.update(
-    SESSION_COOKIE_NAME="iran_history_session",
-    SESSION_COOKIE_SAMESITE="None",
-    SESSION_COOKIE_SECURE=True,
-    SESSION_COOKIE_HTTPONLY=True,
-    SESSION_COOKIE_DOMAIN=None
-)
+app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+
+
 client = OpenAI(
     api_key=os.getenv("GAPGPT_API_KEY"),
     base_url="https://api.gapgpt.app/v1"
 )
 
 
+@app.after_request
+def add_cors_headers(response):
+
+    origin = request.headers.get("Origin")
+
+    allowed_origins = [
+        "http://127.0.0.1:5500",
+        "http://localhost:5500",
+        "http://127.0.0.1:5501",
+        "http://localhost:5501"
+    ]
+
+    if origin in allowed_origins:
+        response.headers["Access-Control-Allow-Origin"] = origin
+        response.headers["Access-Control-Allow-Credentials"] = "true"
+        response.headers["Access-Control-Allow-Headers"] = "Content-Type"
+        response.headers["Access-Control-Allow-Methods"] = (
+            "GET, POST, PUT, OPTIONS"
+        )
+        response.headers["Vary"] = "Origin"
+
+    return response
+
+
 @app.route("/")
 def home():
     return "IranHistory AI is running!"
+
 
 
 def extract_file_text(file):
@@ -117,6 +126,7 @@ def file_too_large(error):
     }), 413
 
 
+
 @app.route("/register", methods=["POST"])
 def register():
 
@@ -164,6 +174,7 @@ def register():
     finally:
         cursor.close()
         db.close()
+
 
 
 @app.route("/login", methods=["POST"])
@@ -215,6 +226,7 @@ def login():
     }), 401
 
 
+
 @app.route("/logout", methods=["POST"])
 def logout():
 
@@ -259,6 +271,7 @@ def profile():
     finally:
         cursor.close()
         db.close()
+
 
 
 @app.route("/conversations", methods=["POST"])
@@ -347,6 +360,7 @@ def get_conversations():
         db.close()
 
 
+
 @app.route("/messages/<int:conversation_id>", methods=["GET"])
 def get_messages(conversation_id):
 
@@ -394,6 +408,7 @@ def get_messages(conversation_id):
     finally:
         cursor.close()
         db.close()
+
 
 
 @app.route("/messages", methods=["POST"])
@@ -458,6 +473,7 @@ def save_message():
     finally:
         cursor.close()
         db.close()
+
 
 
 def get_system_prompt():
@@ -658,6 +674,7 @@ def chat():
         if not answer:
             raise Exception("AI returned an empty answer")
 
+   
         if conversation["title"] == "گفت‌وگوی جدید":
 
             if question:
@@ -678,6 +695,7 @@ def chat():
                 )
             )
 
+      
         cursor.execute(
             """
             INSERT INTO messages
@@ -687,6 +705,7 @@ def chat():
             (conversation_id, "user", full_question)
         )
 
+    
         cursor.execute(
             """
             INSERT INTO messages
@@ -718,6 +737,7 @@ def chat():
     finally:
         cursor.close()
         db.close()
+
 
 
 @app.route("/profile", methods=["PUT"])
@@ -770,6 +790,7 @@ def update_profile():
     finally:
         cursor.close()
         db.close()
+
 
 
 @app.route("/change-password", methods=["PUT"])
@@ -839,6 +860,7 @@ def change_password():
     finally:
         cursor.close()
         db.close()
+
 
 
 def translate_titles_with_ai(texts, language):
