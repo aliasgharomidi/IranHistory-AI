@@ -17,6 +17,7 @@ load_dotenv()
 
 app = Flask(__name__)
 
+
 app.secret_key = os.getenv(
     "FLASK_SECRET_KEY",
     "iran_history_ai_secret_key_2026"
@@ -38,11 +39,12 @@ def add_cors_headers(response):
     origin = request.headers.get("Origin")
 
     allowed_origins = [
-        "http://127.0.0.1:5500",
-        "http://localhost:5500",
-        "http://127.0.0.1:5501",
-        "http://localhost:5501"
-    ]
+    "https://iranhistory-ai-frontend.onrender.com",
+    "http://127.0.0.1:5500",
+    "http://localhost:5500",
+    "http://127.0.0.1:5501",
+    "http://localhost:5501"
+]
 
     if origin in allowed_origins:
         response.headers["Access-Control-Allow-Origin"] = origin
