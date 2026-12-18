@@ -13,7 +13,6 @@ from PyPDF2 import PdfReader
 from docx import Document
 
 
-# -------------------- Environment --------------------
 
 load_dotenv()
 
@@ -28,7 +27,6 @@ if not os.getenv("GAPGPT_API_KEY"):
     raise RuntimeError("GAPGPT_API_KEY در تنظیمات محیطی تعریف نشده است.")
 
 
-# -------------------- App Configuration --------------------
 
 app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024
 
@@ -38,7 +36,6 @@ app.config["SESSION_COOKIE_SAMESITE"] = "None"
 app.config["SESSION_COOKIE_SECURE"] = True
 
 
-# -------------------- OpenAI Client --------------------
 
 client = OpenAI(
     api_key=os.getenv("GAPGPT_API_KEY"),
@@ -46,7 +43,6 @@ client = OpenAI(
 )
 
 
-# -------------------- File Settings --------------------
 
 ALLOWED_EXTENSIONS = {
     "txt", "pdf", "docx",
@@ -58,7 +54,6 @@ IMAGE_EXTENSIONS = {
 }
 
 
-# -------------------- CORS Settings --------------------
 
 ALLOWED_ORIGINS = [
     "https://iranhistory-ai-frontend.onrender.com",
@@ -81,7 +76,6 @@ CORS(
 )
 
 
-# -------------------- Error Handlers --------------------
 
 @app.errorhandler(413)
 def file_too_large(error):
@@ -95,7 +89,6 @@ def home():
     return "IranHistory AI is running!"
 
 
-# -------------------- Helper Functions --------------------
 
 def get_language_name(language):
     languages = {
@@ -168,7 +161,6 @@ Even if the user writes in Persian, answer in English.
 """ + language_instruction
 
 
-# -------------------- File Text Extraction --------------------
 
 def extract_file_text(file):
 
@@ -227,7 +219,6 @@ def extract_file_text(file):
         raise ValueError("خواندن فایل با مشکل مواجه شد.")
 
 
-# -------------------- Conversation Helper --------------------
 
 def get_user_conversation(cursor, conversation_id, user_id):
 
@@ -243,7 +234,6 @@ def get_user_conversation(cursor, conversation_id, user_id):
     return cursor.fetchone()
 
 
-# -------------------- Register --------------------
 
 @app.route("/register", methods=["POST"])
 def register():
@@ -295,7 +285,6 @@ def register():
         db.close()
 
 
-# -------------------- Login --------------------
 
 @app.route("/login", methods=["POST"])
 def login():
@@ -347,7 +336,6 @@ def login():
     }), 401
 
 
-# -------------------- Logout --------------------
 
 @app.route("/logout", methods=["POST"])
 def logout():
@@ -359,7 +347,6 @@ def logout():
     })
 
 
-# -------------------- Profile GET --------------------
 
 @app.route("/profile", methods=["GET"])
 def profile():
@@ -398,7 +385,6 @@ def profile():
         db.close()
 
 
-# -------------------- Profile PUT --------------------
 
 @app.route("/profile", methods=["PUT"])
 def update_profile():
@@ -453,7 +439,6 @@ def update_profile():
         db.close()
 
 
-# -------------------- Change Password --------------------
 
 @app.route("/change-password", methods=["PUT"])
 def change_password():
@@ -518,7 +503,6 @@ def change_password():
         db.close()
 
 
-# -------------------- Create Conversation --------------------
 
 @app.route("/conversations", methods=["POST"])
 def create_conversation():
@@ -572,7 +556,6 @@ def create_conversation():
         db.close()
 
 
-# -------------------- Get Conversations --------------------
 
 @app.route("/conversations", methods=["GET"])
 def get_conversations():
@@ -610,7 +593,6 @@ def get_conversations():
         db.close()
 
 
-# -------------------- Get Messages --------------------
 
 @app.route("/messages/<int:conversation_id>", methods=["GET"])
 def get_messages(conversation_id):
@@ -659,7 +641,6 @@ def get_messages(conversation_id):
         db.close()
 
 
-# -------------------- Save Message --------------------
 
 @app.route("/messages", methods=["POST"])
 def save_message():
@@ -721,7 +702,6 @@ def save_message():
         db.close()
 
 
-# -------------------- Chat --------------------
 
 @app.route("/chat", methods=["POST"])
 def chat():
@@ -731,7 +711,6 @@ def chat():
             "message": "ابتدا وارد حساب شوید."
         }), 401
 
-    # دریافت اطلاعات درخواست
     if request.is_json:
 
         data = request.get_json(silent=True) or {}
@@ -761,7 +740,6 @@ def chat():
     if language not in ["fa", "parsi", "en"]:
         language = "fa"
 
-    # استخراج متن فایل
     file_text = ""
 
     if uploaded_file and uploaded_file.filename:
@@ -776,7 +754,6 @@ def chat():
                 "message": str(error)
             }), 400
 
-    # مدیریت تصاویر
     if file_text.startswith("[تصویر"):
 
         if not question:
@@ -794,7 +771,6 @@ def chat():
 
         question += "\n\n" + file_text
 
-    # مدیریت فایل‌های متنی
     elif file_text:
 
         if not question:
@@ -809,7 +785,6 @@ def chat():
 
         conversation = None
 
-        # بررسی گفت‌وگوی انتخاب‌شده
         if conversation_id:
 
             try:
@@ -833,7 +808,6 @@ def chat():
                     "message": "گفت‌وگو پیدا نشد."
                 }), 404
 
-        # ساخت گفت‌وگوی جدید در صورت نیاز
         else:
 
             cursor.execute(
@@ -853,7 +827,6 @@ def chat():
                 "title": "گفت‌وگوی جدید"
             }
 
-        # دریافت تاریخچه گفت‌وگو
         cursor.execute(
             """
             SELECT sender, message
@@ -866,7 +839,6 @@ def chat():
 
         history = cursor.fetchall()
 
-        # ساخت پیام‌های ارسالی به هوش مصنوعی
         messages_for_ai = [
             {
                 "role": "system",
@@ -892,7 +864,6 @@ def chat():
             "content": question
         })
 
-        # ارسال درخواست به هوش مصنوعی
         try:
 
             response = client.chat.completions.create(
@@ -918,7 +889,6 @@ def chat():
                 "message": "در دریافت پاسخ از هوش مصنوعی مشکلی پیش آمد."
             }), 502
 
-        # ذخیره پیام کاربر
         cursor.execute(
             """
             INSERT INTO messages (conversation_id, sender, message)
@@ -927,7 +897,6 @@ def chat():
             (conversation_id, "user", question)
         )
 
-        # ذخیره پاسخ هوش مصنوعی
         cursor.execute(
             """
             INSERT INTO messages (conversation_id, sender, message)
@@ -936,7 +905,6 @@ def chat():
             (conversation_id, "assistant", answer)
         )
 
-        # تنظیم عنوان گفت‌وگو بر اساس اولین پرسش
         if conversation["title"] == "گفت‌وگوی جدید":
 
             title = question[:60]
@@ -980,7 +948,6 @@ def chat():
         db.close()
 
 
-# -------------------- Translate Conversation Titles --------------------
 
 @app.route("/translate-titles", methods=["POST"])
 def translate_titles():
@@ -992,7 +959,6 @@ def translate_titles():
 
     data = request.get_json(silent=True) or {}
 
-    # دریافت عنوان‌ها از فرانت‌اند
     titles = data.get("texts", data.get("titles", []))
 
     language = data.get("language", "fa")
@@ -1017,7 +983,6 @@ def translate_titles():
             "translations": []
         })
 
-    # نیازی به ترجمه فارسی نیست
     if language == "fa":
 
         return jsonify({
@@ -1094,7 +1059,6 @@ def translate_titles():
         }), 200
 
 
-# -------------------- Run Application --------------------
 
 if __name__ == "__main__":
 
