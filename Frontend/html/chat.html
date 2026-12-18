@@ -204,11 +204,10 @@
   
     <script>
 
-        fetch("http://127.0.0.1:5000/profile", {
-            method: "GET",
-            credentials: "include"
+        fetch("https://iranhistory-ai.onrender.com/profile", {
+          method: "GET",
+          credentials: "include"
         })
-
         .then(function(response) {
 
             if (!response.ok) {
