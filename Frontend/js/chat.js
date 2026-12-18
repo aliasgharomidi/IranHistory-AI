@@ -1,5 +1,6 @@
 
-const API = "https://iranhistory-ai.onrender.com";
+const API = "https://iranhistory-ai.ethiodeploy.xyz";
+
 let currentConversationId = null;
 let selectedLanguage = localStorage.getItem("siteLanguage") || "fa";
 let selectedFile = null;
@@ -1043,7 +1044,7 @@ function initChat() {
 
             })
 
-            .then(async function(response) {
+            .then(function(response) {
 
                 if (response.ok) {
 
@@ -1076,24 +1077,14 @@ function initChat() {
 
     })
 
-    .then(async function(response) {
+    .then(function(response) {
 
         if (!response.ok) {
 
-    const errorText = await response.text();
+            window.location.replace("./login.html");
+            throw new Error("Login required");
 
-    console.log("PROFILE STATUS:", response.status);
-    console.log("PROFILE ERROR:", errorText);
-
-    alert(
-        "Profile Error: " +
-        response.status +
-        "\n" +
-        errorText
-    );
-
-    throw new Error("Profile request failed");
-}
+        }
 
         return response.json();
 
