@@ -189,22 +189,18 @@ document.addEventListener("DOMContentLoaded", function() {
             localStorage.setItem("username", data.username || "");
 
            
-            const firstQuestion = localStorage.getItem("firstQuestion");
+      const pendingQuestion = sessionStorage.getItem("pendingQuestion");
 
-            if (firstQuestion) {
+      localStorage.setItem(
+              "chatLanguage",
+               localStorage.getItem("siteLanguage") || "fa"
+       );
 
-                localStorage.setItem(
-                    "chatLanguage",
-                    localStorage.getItem("siteLanguage") || "fa"
-                );
-
+        if (pendingQuestion) {
                 window.location.href = "./chat.html";
-
-            } else {
-
-                window.location.href = "./index.html";
-
-            }
+        } else {
+               window.location.href = "./chat.html";
+        }
 
         } catch (error) {
 
