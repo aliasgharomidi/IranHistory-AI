@@ -13,7 +13,10 @@ document.addEventListener("DOMContentLoaded", function () {
     const accountMenu = document.getElementById("accountMenu");
     const logoutButton = document.getElementById("logoutButton");
 
-    if (!userAccount) return;
+    if (!userAccount) {
+        document.body.classList.remove("checking-account");
+        return;
+    }
 
     fetch(API + "/profile", {
         method: "GET",
@@ -23,6 +26,7 @@ document.addEventListener("DOMContentLoaded", function () {
         if (!response.ok) {
             throw new Error("Not logged in");
         }
+
         return response.json();
     })
     .then(function (user) {
@@ -31,7 +35,9 @@ document.addEventListener("DOMContentLoaded", function () {
             guestButtons.style.display = "none";
         }
 
-        userAccount.style.display = "flex";
+        if (userAccount) {
+            userAccount.style.display = "flex";
+        }
 
         const avatar = document.getElementById("avatarInitial");
         const menuAvatar = document.getElementById("menuAvatarInitial");
@@ -57,7 +63,10 @@ document.addEventListener("DOMContentLoaded", function () {
             guestButtons.style.display = "flex";
         }
 
-        userAccount.style.display = "none";
+        if (userAccount) {
+            userAccount.style.display = "none";
+        }
+
         console.log("وضعیت ورود:", error);
 
     })
@@ -66,19 +75,28 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 
     if (accountButton && accountMenu) {
+
         accountButton.addEventListener("click", function (event) {
             event.stopPropagation();
             accountMenu.classList.toggle("show");
         });
+
     }
 
     document.addEventListener("click", function (event) {
-        if (!userAccount.contains(event.target) && accountMenu) {
+
+        if (
+            userAccount &&
+            accountMenu &&
+            !userAccount.contains(event.target)
+        ) {
             accountMenu.classList.remove("show");
         }
+
     });
 
     if (logoutButton) {
+
         logoutButton.addEventListener("click", function () {
 
             fetch(API + "/logout", {
@@ -86,18 +104,21 @@ document.addEventListener("DOMContentLoaded", function () {
                 credentials: "include"
             })
             .then(function (response) {
+
                 if (response.ok) {
                     sessionStorage.removeItem("pendingQuestion");
                     window.location.href = "./index.html";
                 } else {
                     alert("خروج انجام نشد.");
                 }
+
             })
             .catch(function () {
                 alert("ارتباط با سرور برقرار نشد.");
             });
 
         });
+
     }
 
 });
