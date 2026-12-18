@@ -1066,4 +1066,8 @@ function initChat() {
 
 }
 
-initChat();
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initChat);
+} else {
+    initChat();
+}
