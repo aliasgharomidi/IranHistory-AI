@@ -75,13 +75,13 @@ def extract_file_text(file):
 
     extension = filename.rsplit(".", 1)[-1].lower()
 
-    allowed_extensions = ["txt", "pdf", "docx"]
+   allowed_extensions = ["txt", "pdf", "docx", "png", "jpg", "jpeg", "webp"]
 
-    if extension in ["png", "jpg", "jpeg"]:
-        raise ValueError(
-            "مدل هوش مصنوعی فعلی از تحلیل تصویر پشتیبانی نمی‌کند."
-        )
+if extension not in allowed_extensions:
+    raise ValueError("فرمت فایل پشتیبانی نمی‌شود.")
 
+if extension in ["png", "jpg", "jpeg", "webp"]:
+    return "[تصویر آپلود شد؛ امکان استخراج متن از تصویر در حال حاضر فعال نیست.]"
     if extension not in allowed_extensions:
         raise ValueError("فرمت فایل پشتیبانی نمی‌شود.")
 
