@@ -900,33 +900,47 @@ function initChat() {
 
     if (fileInput) {
 
-        fileInput.addEventListener("change", function() {
+if (fileInput) {
 
-            if (!fileInput.files.length) return;
+    fileInput.addEventListener("change", function() {
 
-            clearSelectedFile();
+        if (!fileInput.files.length) return;
 
-            selectedFile = fileInput.files[0];
+        // ابتدا فایل انتخاب‌شده را ذخیره می‌کنیم
+        const file = fileInput.files[0];
 
-            if (fileName) {
-                fileName.textContent = selectedFile.name;
-            }
+        // پاک کردن پیش‌نمایش قبلی
+        if (imageURL) {
+            URL.revokeObjectURL(imageURL);
+            imageURL = null;
+        }
 
-            if (filePreview) {
-                filePreview.style.display = "flex";
-            }
+        selectedFile = file;
 
-            if (
-                selectedFile.type.startsWith("image/") &&
-                imagePreview
-            ) {
+        if (fileName) {
+            fileName.textContent = file.name;
+        }
 
-                imageURL = URL.createObjectURL(selectedFile);
+        if (filePreview) {
+            filePreview.style.display = "flex";
+        }
 
-                imagePreview.src = imageURL;
-                imagePreview.style.display = "block";
+        if (imagePreview) {
+            imagePreview.src = "";
+            imagePreview.style.display = "none";
+        }
 
-            }
+        if (
+            file.type.startsWith("image/") &&
+            imagePreview
+        ) {
+            imageURL = URL.createObjectURL(file);
+            imagePreview.src = imageURL;
+            imagePreview.style.display = "block";
+        }
+
+    });
+}
 
         });
     }
@@ -935,7 +949,7 @@ function initChat() {
         removeFile.addEventListener("click", clearSelectedFile);
     }
 
-    // مدیریت منوی پروفایل در صفحه چت
+
 
     if (accountButton && accountMenu) {
 
@@ -960,8 +974,6 @@ function initChat() {
         }
 
     });
-
-    // خروج از حساب
 
     if (logoutButton) {
 
@@ -998,7 +1010,6 @@ function initChat() {
         });
     }
 
-    // دریافت اطلاعات کاربر و نمایش حرف اول نام
 
     fetch(API + "/profile", {
         method: "GET",
