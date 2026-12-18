@@ -14,7 +14,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
     const profileAvatar = document.getElementById("profileAvatar");
 
-    fetch(PROFILE_API + "/profile", {
+    fetch(API+ "/profile", {
         method: "GET",
         credentials: "include"
     })
@@ -57,7 +57,7 @@ document.addEventListener("DOMContentLoaded", function() {
             email: emailInput.value.trim()
         };
 
-        fetch(PROFILE_API + "/profile", {
+        fetch(API + "/profile", {
             method: "PUT",
             credentials: "include",
             headers: {
@@ -119,7 +119,7 @@ document.addEventListener("DOMContentLoaded", function() {
             new_password: document.getElementById("newPassword").value
         };
 
-        fetch(PROFILE_API + "/change-password", {
+        fetch(API+ "/change-password", {
             method: "PUT",
             credentials: "include",
             headers: {
