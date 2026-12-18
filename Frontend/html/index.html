@@ -173,6 +173,32 @@
     </div>
 
 
+    <script>
+        document.getElementById("chatbotLink").addEventListener("click", function(event) {
+
+            event.preventDefault();
+
+            fetch("http://127.0.0.1:5000/profile", {
+                method: "GET",
+                credentials: "include"
+            })
+
+            .then(function(response) {
+
+                if (response.ok) {
+                    window.location.href = "./chat.html";
+                } else {
+                    window.location.href = "./login.html";
+                }
+
+            })
+
+            .catch(function() {
+                window.location.href = "./login.html";
+            });
+
+        });
+    </script>
 
     <script src="../js/script.js"></script>
     <script src="../js/account.js"></script>
