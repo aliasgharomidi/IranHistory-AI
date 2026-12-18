@@ -1,5 +1,4 @@
-
-const API = "https://iranhistory-ai.ethiodeploy.xyz";
+const API = "https://iranhistory-ai.onrender.com";
 
 
 let translations = {
