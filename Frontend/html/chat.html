@@ -203,43 +203,43 @@
 
   
     <script>
+    fetch("https://iranhistory-ai.onrender.com/profile", {
+        method: "GET",
+        credentials: "include"
+    })
+    .then(function(response) {
 
-        fetch("https://iranhistory-ai.onrender.com/profile", {
-          method: "GET",
-          credentials: "include"
-        })
-        .then(function(response) {
-
-            if (!response.ok) {
-                window.location.replace("./login.html");
-                return null;
-            }
-
-            return response.json();
-
-        })
-
-        .then(function(user) {
-
-            if (!user) return;
-
+        if (!response.ok) {
+            console.log("Profile Status:", response.status);
             document.body.style.visibility = "visible";
+            document.body.innerHTML = "خطای تأیید ورود: " + response.status;
+            return null;
+        }
 
-            var chatScript = document.createElement("script");
-            chatScript.src = "../js/chat.js";
+        return response.json();
+    })
+    .then(function(user) {
 
-            document.body.appendChild(chatScript);
+        if (!user) return;
 
-        })
+        document.body.style.visibility = "visible";
 
-        .catch(function(error) {
+        var chatScript = document.createElement("script");
+        chatScript.src = "../js/chat.js";
+        document.body.appendChild(chatScript);
 
-            console.log("Login error:", error);
-            window.location.replace("./login.html");
+    })
+    .catch(function(error) {
 
-        });
+        console.log("Profile Error:", error);
+        document.body.style.visibility = "visible";
+        document.body.innerHTML = "خطا در ارتباط با سرور";
 
-    </script>
+    });
+</script>
+
+</body>
+</html>
 
 </body>
 </html>
