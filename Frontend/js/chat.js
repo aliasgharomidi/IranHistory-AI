@@ -706,62 +706,58 @@ function initChat() {
 
     // انتخاب فایل
 
-    if (fileButton && fileInput) {
+   
+    // انتخاب فایل
 
+    if (fileButton && fileInput) {
         fileButton.addEventListener("click", function() {
             fileInput.click();
         });
-
     }
 
-    i
-if (fileInput) {
+    if (fileInput) {
+        fileInput.addEventListener("change", function(event) {
 
-    fileInput.addEventListener("change", function(event) {
+            const files = event.target.files;
 
-        const files = event.target.files;
+            if (!files || files.length === 0) {
+                return;
+            }
 
-        if (!files || files.length === 0) {
-            return;
-        }
+            const file = files.item(0);
 
-        const file = files.item(0);
+            if (!file) {
+                return;
+            }
 
-        if (!file) {
-            return;
-        }
+            if (imageURL) {
+                URL.revokeObjectURL(imageURL);
+                imageURL = null;
+            }
 
-        if (imageURL) {
-            URL.revokeObjectURL(imageURL);
-            imageURL = null;
-        }
+            selectedFile = file;
 
-        selectedFile = file;
+            if (fileName) {
+                fileName.textContent = file.name;
+            }
 
-        if (fileName) {
-            fileName.textContent = file.name;
-        }
+            if (filePreview) {
+                filePreview.style.display = "flex";
+            }
 
-        if (filePreview) {
-            filePreview.style.display = "flex";
-        }
+            if (imagePreview) {
+                imagePreview.src = "";
+                imagePreview.style.display = "none";
+            }
 
-        if (imagePreview) {
-            imagePreview.src = "";
-            imagePreview.style.display = "none";
-        }
+            if (file.type.startsWith("image/") && imagePreview) {
+                imageURL = URL.createObjectURL(file);
+                imagePreview.src = imageURL;
+                imagePreview.style.display = "block";
+            }
 
-        if (file.type.startsWith("image/") && imagePreview) {
-            imageURL = URL.createObjectURL(file);
-            imagePreview.src = imageURL;
-            imagePreview.style.display = "block";
-        }
-
-    });
-
-}
-
-
+        });
+    }
 
     // حذف فایل انتخاب‌شده
 
