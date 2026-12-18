@@ -714,48 +714,53 @@ function initChat() {
 
     }
 
-    if (fileInput) {
+    i
+if (fileInput) {
 
-        fileInput.addEventListener("change", function() {
+    fileInput.addEventListener("change", function(event) {
 
-            if (!fileInput.files || fileInput.files.length === 0) {
-                return;
-            }
+        const files = event.target.files;
 
-            const file = fileInput.files[0];
+        if (!files || files.length === 0) {
+            return;
+        }
 
-            if (imageURL) {
-                URL.revokeObjectURL(imageURL);
-                imageURL = null;
-            }
+        const file = files.item(0);
 
-            selectedFile = file;
+        if (!file) {
+            return;
+        }
 
-            if (fileName) {
-                fileName.textContent = file.name;
-            }
+        if (imageURL) {
+            URL.revokeObjectURL(imageURL);
+            imageURL = null;
+        }
 
-            if (filePreview) {
-                filePreview.style.display = "flex";
-            }
+        selectedFile = file;
 
-            if (imagePreview) {
-                imagePreview.src = "";
-                imagePreview.style.display = "none";
-            }
+        if (fileName) {
+            fileName.textContent = file.name;
+        }
 
-            if (
-                file.type.startsWith("image/") &&
-                imagePreview
-            ) {
-                imageURL = URL.createObjectURL(file);
-                imagePreview.src = imageURL;
-                imagePreview.style.display = "block";
-            }
+        if (filePreview) {
+            filePreview.style.display = "flex";
+        }
 
-        });
+        if (imagePreview) {
+            imagePreview.src = "";
+            imagePreview.style.display = "none";
+        }
 
-    }
+        if (file.type.startsWith("image/") && imagePreview) {
+            imageURL = URL.createObjectURL(file);
+            imagePreview.src = imageURL;
+            imagePreview.style.display = "block";
+        }
+
+    });
+
+}
+
 
 
     // حذف فایل انتخاب‌شده
