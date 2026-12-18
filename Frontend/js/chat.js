@@ -1043,7 +1043,7 @@ function initChat() {
 
             })
 
-            .then(function(response) {
+            .then(async function(response) {
 
                 if (response.ok) {
 
@@ -1076,7 +1076,7 @@ function initChat() {
 
     })
 
-    .then(function(response) {
+    .then(async function(response) {
 
         if (!response.ok) {
 
