@@ -130,7 +130,7 @@ function initChat() {
     const sidebarUsername = document.getElementById("sidebarUsername");
 
 
-    // -------------------- Create name modal --------------------
+    
 
     const modalOverlay = document.createElement("div");
     modalOverlay.className = "modal-overlay";
@@ -358,7 +358,6 @@ function initChat() {
     }
 
 
-    // -------------------- Modal --------------------
 
     function openNameModal() {
         conversationNameInput.value = "";
@@ -370,8 +369,7 @@ function initChat() {
         modalOverlay.classList.remove("show");
     }
 
-
-    // -------------------- Language events --------------------
+   
 
     if (languageButton && languageOptions) {
         languageButton.addEventListener("click", function(event) {
@@ -394,8 +392,6 @@ function initChat() {
         });
     }
 
-
-    // -------------------- Load conversations --------------------
 
     async function loadConversations() {
         const thisHistory = ++historyVersion;
@@ -457,7 +453,6 @@ function initChat() {
     }
 
 
-    // -------------------- Create conversation --------------------
 
     async function createConversation(customTitle, keepSelectedFile) {
         const response = await fetch(API + "/conversations", {
@@ -498,7 +493,6 @@ function initChat() {
     }
 
 
-    // -------------------- Confirm new conversation --------------------
 
     async function confirmNewConversation() {
         if (sendingMessage) return;
@@ -547,8 +541,6 @@ function initChat() {
         }
     });
 
-
-    // -------------------- Open conversation --------------------
 
     async function openConversation(id) {
         if (sendingMessage) return;
@@ -599,7 +591,7 @@ function initChat() {
     }
 
 
-    // -------------------- Clear selected file --------------------
+    
 
     function clearSelectedFile() {
         selectedFile = null;
@@ -631,7 +623,7 @@ function initChat() {
     }
 
 
-    // -------------------- File button --------------------
+  
 
     if (fileButton && fileInput) {
         fileButton.addEventListener("click", function() {
@@ -640,7 +632,6 @@ function initChat() {
     }
 
 
-    // -------------------- File selection --------------------
 
     if (fileInput) {
         fileInput.addEventListener("change", function(event) {
@@ -683,14 +674,12 @@ function initChat() {
     }
 
 
-    // -------------------- Remove file --------------------
 
     if (removeFile) {
         removeFile.addEventListener("click", clearSelectedFile);
     }
 
 
-    // -------------------- Send message --------------------
 
     async function sendMessage() {
         if (sendingMessage) return;
@@ -784,8 +773,6 @@ function initChat() {
                 );
             }
 
-            // فقط پس از ارسال موفق، همان فایلی که ارسال شده پاک می‌شود.
-            // اگر کاربر فایل جدیدی انتخاب کرده باشد، آن فایل باقی می‌ماند.
             if (fileToSend && selectedFile === fileToSend) {
                 clearSelectedFile();
             }
@@ -831,14 +818,12 @@ function initChat() {
     }
 
 
-    // -------------------- Send button --------------------
 
     if (sendButton) {
         sendButton.addEventListener("click", sendMessage);
     }
 
 
-    // -------------------- Enter key --------------------
 
     if (messageInput) {
         messageInput.addEventListener("keydown", function(event) {
@@ -850,7 +835,7 @@ function initChat() {
     }
 
 
-    // -------------------- New chat button --------------------
+  
 
     if (newChatButton) {
         newChatButton.addEventListener("click", function() {
@@ -861,7 +846,7 @@ function initChat() {
     }
 
 
-    // -------------------- Sidebar --------------------
+  
 
     if (sidebarToggle && sidebar) {
         sidebarToggle.addEventListener("click", function(event) {
@@ -891,7 +876,7 @@ function initChat() {
     }
 
 
-    // -------------------- Account menu --------------------
+
 
     if (accountButton && accountMenu) {
         accountButton.addEventListener("click", function(event) {
@@ -908,7 +893,6 @@ function initChat() {
     });
 
 
-    // -------------------- Logout --------------------
 
     if (logoutButton) {
         logoutButton.addEventListener("click", function() {
@@ -994,7 +978,6 @@ function initChat() {
 }
 
 
-// -------------------- Start --------------------
 
 if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", initChat);
