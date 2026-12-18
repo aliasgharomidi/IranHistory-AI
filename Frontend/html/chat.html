@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 
@@ -32,25 +31,30 @@
                 </a>
             </div>
 
+           
             <div class="sidebar-profile" id="userAccount">
 
                 <button class="profile-circle" id="accountButton" type="button">
-                    <span id="avatarInitial">؟</span>
+                   <span id="menuAvatar">؟</span>
                 </button>
 
                 <span class="sidebar-username" id="sidebarUsername">
                     نام کاربری
                 </span>
 
+               
                 <div class="account-menu" id="accountMenu">
 
+                    
                     <div class="account-menu-header">
 
                         <div class="menu-profile-circle">
-                            <span id="menuAvatarInitial">؟</span>
+                           <span id="menuAvatar">؟</span>
                         </div>
 
                         <div class="menu-user-info">
+                           
+
                             <span id="menuUsername">
                                 نام کاربری
                             </span>
@@ -75,6 +79,7 @@
 
         </aside>
 
+
         <main class="chat-main">
 
             <header class="chat-header">
@@ -87,9 +92,14 @@
 
                 <div class="language-dropdown">
 
-                    <button class="language-button" id="languageButton" type="button">
+                    <button
+                        class="language-button"
+                        id="languageButton"
+                        type="button">
+
                         <span id="selectedLanguage">فارسی</span>
                         <span>⌄</span>
+
                     </button>
 
                     <div class="language-options" id="languageOptions">
@@ -112,6 +122,7 @@
 
             </header>
 
+
             <section class="messages" id="messages">
 
                 <div class="welcome">
@@ -126,9 +137,13 @@
 
             </section>
 
+
             <footer class="chat-footer">
 
-                <div class="file-preview" id="filePreview" style="display: none;">
+                <div
+                    class="file-preview"
+                    id="filePreview"
+                    style="display: none;">
 
                     <img
                         id="imagePreview"
@@ -139,11 +154,15 @@
 
                     <span id="fileName"></span>
 
-                    <button type="button" id="removeFile" title="حذف فایل">
+                    <button
+                        type="button"
+                        id="removeFile"
+                        title="حذف فایل">
                         ×
                     </button>
 
                 </div>
+
 
                 <div class="input-box">
 
@@ -160,7 +179,10 @@
                         hidden
                     >
 
-                    <button type="button" id="fileButton" title="انتخاب فایل">
+                    <button
+                        type="button"
+                        id="fileButton"
+                        title="انتخاب فایل">
                         📎
                     </button>
 
@@ -178,33 +200,34 @@
 
     </div>
 
-    <script>
-        fetch("https://iranhistory-ai.onrender.com/profile", {
-            method: "GET",
-            credentials: "include"
-        })
-        .then(function(response) {
-            if (!response.ok) {
-                window.location.replace("./login.html");
-                return null;
-            }
 
-            return response.json();
-        })
-        .then(function(user) {
-            if (!user) return;
-
-            document.body.style.visibility = "visible";
-        })
-        .catch(function(error) {
-            console.log("Login error:", error);
+  
+    
+   <script>
+        fetch("https://iranhistory-ai.onrender.com/profile",  {
+        method: "GET",
+        credentials: "include"
+    })
+    .then(function(response) {
+        if (!response.ok) {
             window.location.replace("./login.html");
-        });
-    </script>
+            return null;
+        }
 
-    <script src="../js/chat.js"></script>
-    <script src="../js/account.js"></script>
+        return response.json();
+    })
+    .then(function(user) {
+        if (!user) return;
 
+        document.body.style.visibility = "visible";
+    })
+    .catch(function(error) {
+        console.log("Login error:", error);
+        window.location.replace("./login.html");
+    });
+</script>
+
+<script src="../js/chat.js"></script>
+<script src="../js/account.js"></script>
 </body>
 </html>
-
