@@ -1,4 +1,5 @@
-const API = "https://iranhistory-ai.onrender.com";
+
+const API = "https://iranhistory-ai.ethiodeploy.xyz";
 
 let translations = {
     fa: {
@@ -161,7 +162,7 @@ document.addEventListener("DOMContentLoaded", function() {
         }
 
         try {
-            console.log("LOGIN FORM SUBMITTED");
+
             const response = await fetch(API + "/login", {
 
                 method: "POST",
@@ -189,19 +190,27 @@ document.addEventListener("DOMContentLoaded", function() {
             localStorage.setItem("username", data.username || "");
 
            
-      const pendingQuestion = sessionStorage.getItem("pendingQuestion");
+            const firstQuestion = localStorage.getItem("firstQuestion");
 
-      localStorage.setItem(
-              "chatLanguage",
-               localStorage.getItem("siteLanguage") || "fa"
-       );
-            window.location.href = "./chat.html";
-            
+            if (firstQuestion) {
+
+                localStorage.setItem(
+                    "chatLanguage",
+                    localStorage.getItem("siteLanguage") || "fa"
+                );
+
+                window.location.href = "./chat.html";
+
+            } else {
+
+                window.location.href = "./index.html";
+
+            }
+
         } catch (error) {
 
-           console.error("LOGIN ERROR:", error);
-localStorage.setItem("loginError", error.message);
-alert("خطا: " + error.message);
+            console.error(error);
+            alert(translate("serverText"));
 
         } finally {
 
