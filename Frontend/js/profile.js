@@ -1,4 +1,4 @@
-const API = "https://iranhistory-ai.onrender.com";
+const API = "https://iranhistory-ai.ethiodeploy.xyz";
 
 document.addEventListener("DOMContentLoaded", function() {
 
@@ -14,7 +14,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
     const profileAvatar = document.getElementById("profileAvatar");
 
-    fetch(API + "/profile", {
+    fetch(PROFILE_API + "/profile", {
         method: "GET",
         credentials: "include"
     })
@@ -57,7 +57,7 @@ document.addEventListener("DOMContentLoaded", function() {
             email: emailInput.value.trim()
         };
 
-        fetch(API+ "/profile", {
+        fetch(PROFILE_API + "/profile", {
             method: "PUT",
             credentials: "include",
             headers: {
@@ -110,7 +110,6 @@ document.addEventListener("DOMContentLoaded", function() {
     });
 
 
-
     passwordForm.addEventListener("submit", function(event) {
 
         event.preventDefault();
@@ -120,7 +119,7 @@ document.addEventListener("DOMContentLoaded", function() {
             new_password: document.getElementById("newPassword").value
         };
 
-        fetch(API + "/change-password", {
+        fetch(PROFILE_API + "/change-password", {
             method: "PUT",
             credentials: "include",
             headers: {
