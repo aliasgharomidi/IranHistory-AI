@@ -138,9 +138,7 @@ function initChat() {
 
     modalOverlay.innerHTML = `
         <div class="chat-name-modal">
-
             <h2 id="modalTitle"></h2>
-
             <p id="modalDescription"></p>
 
             <input
@@ -150,13 +148,9 @@ function initChat() {
             >
 
             <div class="chat-name-actions">
-
                 <button type="button" id="confirmChatName"></button>
-
                 <button type="button" id="cancelChatName"></button>
-
             </div>
-
         </div>
     `;
 
@@ -201,19 +195,15 @@ function initChat() {
         try {
 
             const response = await fetch(API + "/translate-titles", {
-
                 method: "POST",
                 credentials: "include",
-
                 headers: {
                     "Content-Type": "application/json"
                 },
-
                 body: JSON.stringify({
                     texts: missingTitles,
                     language: language
                 })
-
             });
 
             if (!response.ok) {
@@ -403,9 +393,7 @@ function initChat() {
     function openNameModal() {
 
         conversationNameInput.value = "";
-
         modalOverlay.classList.add("show");
-
         conversationNameInput.focus();
     }
 
@@ -560,7 +548,6 @@ function initChat() {
         currentRawMessages = [];
         renderVersion++;
 
-        // هنگام ارسال اولین فایل، فایل انتخاب‌شده پاک نشود
         if (!keepSelectedFile) {
             clearSelectedFile();
         }
@@ -596,7 +583,6 @@ function initChat() {
         } catch (error) {
 
             console.log("Create conversation error:", error);
-
             alert(translations[selectedLanguage].createError);
 
         } finally {
@@ -698,6 +684,14 @@ function initChat() {
             fileInput.value = "";
         }
 
+        if (fileName) {
+            fileName.textContent = "";
+        }
+
+        if (filePreview) {
+            filePreview.style.display = "none";
+        }
+
         if (imageURL) {
             URL.revokeObjectURL(imageURL);
             imageURL = null;
@@ -707,14 +701,67 @@ function initChat() {
             imagePreview.src = "";
             imagePreview.style.display = "none";
         }
+    }
 
-        if (fileName) {
-            fileName.textContent = "";
-        }
 
-        if (filePreview) {
-            filePreview.style.display = "none";
-        }
+    // انتخاب فایل
+
+    if (fileButton && fileInput) {
+
+        fileButton.addEventListener("click", function() {
+            fileInput.click();
+        });
+
+    }
+
+    if (fileInput) {
+
+        fileInput.addEventListener("change", function() {
+
+            if (!fileInput.files || fileInput.files.length === 0) {
+                return;
+            }
+
+            const file = fileInput.files[0];
+
+            if (imageURL) {
+                URL.revokeObjectURL(imageURL);
+                imageURL = null;
+            }
+
+            selectedFile = file;
+
+            if (fileName) {
+                fileName.textContent = file.name;
+            }
+
+            if (filePreview) {
+                filePreview.style.display = "flex";
+            }
+
+            if (imagePreview) {
+                imagePreview.src = "";
+                imagePreview.style.display = "none";
+            }
+
+            if (
+                file.type.startsWith("image/") &&
+                imagePreview
+            ) {
+                imageURL = URL.createObjectURL(file);
+                imagePreview.src = imageURL;
+                imagePreview.style.display = "block";
+            }
+
+        });
+
+    }
+
+
+    // حذف فایل انتخاب‌شده
+
+    if (removeFile) {
+        removeFile.addEventListener("click", clearSelectedFile);
     }
 
 
@@ -739,10 +786,7 @@ function initChat() {
         try {
 
             if (!currentConversationId) {
-
-                // فایل انتخاب‌شده هنگام ساخت گفت‌وگو حفظ می‌شود
                 await createConversation("", true);
-
             }
 
         } catch (error) {
@@ -766,11 +810,7 @@ function initChat() {
         const formData = new FormData();
 
         formData.append("question", question);
-
-        formData.append(
-            "conversation_id",
-            conversationForRequest
-        );
+        formData.append("conversation_id", conversationForRequest);
 
         if (selectedFile) {
             formData.append("file", selectedFile);
@@ -885,10 +925,8 @@ function initChat() {
         messageInput.addEventListener("keydown", function(event) {
 
             if (event.key === "Enter" && !event.shiftKey) {
-
                 event.preventDefault();
                 sendMessage();
-
             }
 
         });
@@ -916,7 +954,6 @@ function initChat() {
         sidebarToggle.addEventListener("click", function(event) {
 
             event.stopPropagation();
-
             sidebar.classList.toggle("hidden");
 
         });
@@ -954,66 +991,6 @@ function initChat() {
     }
 
 
-    // انتخاب فایل
-
-    if (fileButton && fileInput) {
-
-        fileButton.addEventListener("click", function() {
-            fileInput.click();
-        });
-
-    }
-
-    if (fileInput) {
-
-        fileInput.addEventListener("change", function() {
-
-            if (!fileInput.files.length) return;
-
-            // ابتدا فایل انتخاب‌شده را ذخیره می‌کنیم
-            const file = fileInput.files[0];
-
-            if (imageURL) {
-                URL.revokeObjectURL(imageURL);
-                imageURL = null;
-            }
-
-            selectedFile = file;
-
-            if (fileName) {
-                fileName.textContent = file.name;
-            }
-
-            if (filePreview) {
-                filePreview.style.display = "flex";
-            }
-
-            if (imagePreview) {
-                imagePreview.src = "";
-                imagePreview.style.display = "none";
-            }
-
-            if (
-                file.type.startsWith("image/") &&
-                imagePreview
-            ) {
-                imageURL = URL.createObjectURL(file);
-                imagePreview.src = imageURL;
-                imagePreview.style.display = "block";
-            }
-
-        });
-
-    }
-
-
-    // حذف فایل انتخاب‌شده
-
-    if (removeFile) {
-        removeFile.addEventListener("click", clearSelectedFile);
-    }
-
-
     // منوی حساب کاربری
 
     if (accountButton && accountMenu) {
@@ -1021,7 +998,6 @@ function initChat() {
         accountButton.addEventListener("click", function(event) {
 
             event.stopPropagation();
-
             accountMenu.classList.toggle("show");
 
         });
