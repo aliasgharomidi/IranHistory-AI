@@ -741,8 +741,8 @@ def chat():
 
         if not related:
             answer = {
-                "fa": "من IranHistory AI هستم و تخصصم تاریخ، تمدن و فرهنگ ایران است. لطفاً پرسشی در این زمینه بپرسید.",
-                "parsi": "من IranHistory AI هستم و ویژهٔ تاریخ، فرهنگ و تمدن ایرانم. پرسشی در این زمینه بفرمایید.",
+                "fa": "من دستیار هوشمند تاریخ ایران  هستم و تخصصم تاریخ، تمدن و فرهنگ ایران است. لطفاً پرسشی در این زمینه بپرسید.",
+                "parsi": "من دستیار هوشمند تاریخ ایران  هستم و ویژهٔ تاریخ، فرهنگ و تمدن ایرانم. پرسشی در این زمینه بفرمایید.",
                 "en": "I am IranHistory AI, specialized in Iranian history, civilization, and culture. Please ask a question about these topics."
             }[language]
 
