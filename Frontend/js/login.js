@@ -161,7 +161,7 @@ document.addEventListener("DOMContentLoaded", function() {
         }
 
         try {
-
+            console.log("LOGIN FORM SUBMITTED");
             const response = await fetch(API + "/login", {
 
                 method: "POST",
