@@ -128,7 +128,7 @@ Even if the user writes in Persian, answer in English.
     }.get(language, "به فارسی معیار پاسخ بده.")
 
     return """
-تو IranHistory AI هستی؛ دستیار هوشمند تاریخ ایران.
+تو دستیار هوشمند تاریخ ایران هستی؛ دستیار هوشمند تاریخ ایران.
 
 حوزه تخصصی تو:
 
