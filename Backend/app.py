@@ -35,11 +35,13 @@ app.secret_key = os.getenv(
     "iran_history_ai_secret_key_2026"
 )
 
-app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024
-app.config["SESSION_COOKIE_SAMESITE"] = "None"
-app.config["SESSION_COOKIE_SECURE"] = True
-app.config["SESSION_COOKIE_HTTPONLY"] = True
-
+app.config.update(
+    SESSION_COOKIE_NAME="iran_history_session",
+    SESSION_COOKIE_SAMESITE="None",
+    SESSION_COOKIE_SECURE=True,
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_DOMAIN=None
+)
 client = OpenAI(
     api_key=os.getenv("GAPGPT_API_KEY"),
     base_url="https://api.gapgpt.app/v1"
