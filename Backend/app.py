@@ -12,29 +12,53 @@ from dotenv import load_dotenv
 from PyPDF2 import PdfReader
 from docx import Document
 
+
+# -------------------- Environment --------------------
+
 load_dotenv()
 
 app = Flask(__name__)
 
 app.secret_key = os.getenv("FLASK_SECRET_KEY")
+
 if not app.secret_key:
     raise RuntimeError("FLASK_SECRET_KEY در تنظیمات محیطی تعریف نشده است.")
 
 if not os.getenv("GAPGPT_API_KEY"):
     raise RuntimeError("GAPGPT_API_KEY در تنظیمات محیطی تعریف نشده است.")
 
+
+# -------------------- App Configuration --------------------
+
 app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024
+
 app.config["SESSION_COOKIE_NAME"] = "iran_history_session"
+app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "None"
 app.config["SESSION_COOKIE_SECURE"] = True
+
+
+# -------------------- OpenAI Client --------------------
 
 client = OpenAI(
     api_key=os.getenv("GAPGPT_API_KEY"),
     base_url="https://api.gapgpt.app/v1"
 )
 
-ALLOWED_EXTENSIONS = {"txt", "pdf", "docx", "png", "jpg", "jpeg", "webp"}
-IMAGE_EXTENSIONS = {"png", "jpg", "jpeg", "webp"}
+
+# -------------------- File Settings --------------------
+
+ALLOWED_EXTENSIONS = {
+    "txt", "pdf", "docx",
+    "png", "jpg", "jpeg", "webp"
+}
+
+IMAGE_EXTENSIONS = {
+    "png", "jpg", "jpeg", "webp"
+}
+
+
+# -------------------- CORS Settings --------------------
 
 ALLOWED_ORIGINS = [
     "https://iranhistory-ai-frontend.onrender.com",
@@ -46,24 +70,18 @@ ALLOWED_ORIGINS = [
 
 CORS(
     app,
-    resources={r"/*": {"origins": ALLOWED_ORIGINS}},
-    supports_credentials=True
+    resources={
+        r"/*": {
+            "origins": ALLOWED_ORIGINS
+        }
+    },
+    supports_credentials=True,
+    allow_headers=["Content-Type", "Authorization"],
+    methods=["GET", "POST", "PUT", "OPTIONS"]
 )
 
 
-# -------------------- CORS --------------------
-
-@app.after_request
-def add_cors_headers(response):
-    origin = request.headers.get("Origin")
-
-    if origin in ALLOWED_ORIGINS:
-        response.headers["Access-Control-Allow-Origin"] = origin
-        response.headers["Access-Control-Allow-Credentials"] = "true"
-        response.headers["Vary"] = "Origin"
-
-    return response
-
+# -------------------- Error Handlers --------------------
 
 @app.errorhandler(413)
 def file_too_large(error):
@@ -77,7 +95,7 @@ def home():
     return "IranHistory AI is running!"
 
 
-# -------------------- Helper functions --------------------
+# -------------------- Helper Functions --------------------
 
 def get_language_name(language):
     languages = {
@@ -85,20 +103,24 @@ def get_language_name(language):
         "parsi": "پارسی ادبی و کهن‌گرا",
         "en": "English"
     }
+
     return languages.get(language, "فارسی معیار")
 
 
 def get_system_prompt(language="fa"):
+
     language_instruction = {
         "fa": """
 همیشه به فارسی معیار و روان پاسخ بده.
 حتی اگر کاربر انگلیسی نوشت، پاسخ را فارسی بنویس.
 """,
+
         "parsi": """
 به پارسی ادبی و کهن‌گرا پاسخ بده.
 از واژگان پارسی و ساختارهای ادبی بهره ببر.
 ادعا نکن که پارسی باستان را دقیق بازسازی می‌کنی.
 """,
+
         "en": """
 Always answer in clear, natural English.
 Even if the user writes in Persian, answer in English.
@@ -109,6 +131,7 @@ Even if the user writes in Persian, answer in English.
 تو IranHistory AI هستی؛ دستیار هوشمند تاریخ ایران.
 
 حوزه تخصصی تو:
+
 - تاریخ ایران از دوران باستان تا امروز
 - مادها، هخامنشیان، اشکانیان و ساسانیان
 - تاریخ ایران پس از اسلام
@@ -121,11 +144,14 @@ Even if the user writes in Persian, answer in English.
 - جغرافیای تاریخی و شهرهای تاریخی ایران
 
 قانون محدودیت موضوع:
+
 فقط به پرسش‌های مرتبط با تاریخ، تمدن و فرهنگ ایران پاسخ بده.
+
 اگر پرسش کاملاً نامرتبط است، محترمانه و کوتاه بگو که
 تخصص تو تاریخ، تمدن و فرهنگ ایران است.
 
 نکات مهم:
+
 1. پرسش‌های تاریخی را به‌اشتباه نامرتبط تشخیص نده.
 2. اگر کاربر درباره یک شخصیت یا رویداد تاریخی سؤال کوتاهی پرسید،
 با توجه به تاریخچه گفت‌وگو منظور او را درک کن.
@@ -142,7 +168,10 @@ Even if the user writes in Persian, answer in English.
 """ + language_instruction
 
 
+# -------------------- File Text Extraction --------------------
+
 def extract_file_text(file):
+
     filename = secure_filename(file.filename or "")
 
     if not filename or "." not in filename:
@@ -153,22 +182,32 @@ def extract_file_text(file):
     if extension not in ALLOWED_EXTENSIONS:
         raise ValueError("فرمت فایل پشتیبانی نمی‌شود.")
 
+    # تصاویر در این نسخه تحلیل نمی‌شوند.
     if extension in IMAGE_EXTENSIONS:
         return "[تصویر بارگذاری شد؛ تحلیل محتوای تصویر در این نسخه فعال نیست.]"
 
     try:
+
         if extension == "txt":
-            text = file.read().decode("utf-8", errors="replace")
+
+            text = file.read().decode(
+                "utf-8",
+                errors="replace"
+            )
 
         elif extension == "pdf":
+
             reader = PdfReader(file.stream)
+
             text = ""
 
             for page in reader.pages:
                 text += (page.extract_text() or "") + "\n"
 
         else:
+
             document = Document(file.stream)
+
             text = ""
 
             for paragraph in document.paragraphs:
@@ -183,11 +222,15 @@ def extract_file_text(file):
 
     except ValueError:
         raise
+
     except Exception:
         raise ValueError("خواندن فایل با مشکل مواجه شد.")
 
 
+# -------------------- Conversation Helper --------------------
+
 def get_user_conversation(cursor, conversation_id, user_id):
+
     cursor.execute(
         """
         SELECT id, title
@@ -196,6 +239,7 @@ def get_user_conversation(cursor, conversation_id, user_id):
         """,
         (conversation_id, user_id)
     )
+
     return cursor.fetchone()
 
 
@@ -203,6 +247,7 @@ def get_user_conversation(cursor, conversation_id, user_id):
 
 @app.route("/register", methods=["POST"])
 def register():
+
     data = request.get_json(silent=True) or {}
 
     fullname = data.get("fullname")
@@ -211,7 +256,9 @@ def register():
     password = data.get("password")
 
     if not fullname or not username or not email or not password:
-        return jsonify({"message": "تمام فیلدها الزامی هستند."}), 400
+        return jsonify({
+            "message": "تمام فیلدها الزامی هستند."
+        }), 400
 
     hashed_password = generate_password_hash(password)
 
@@ -219,6 +266,7 @@ def register():
     cursor = db.cursor()
 
     try:
+
         cursor.execute(
             """
             INSERT INTO users (fullname, username, email, password)
@@ -234,12 +282,15 @@ def register():
         })
 
     except Exception:
+
         db.rollback()
+
         return jsonify({
             "message": "نام کاربری یا ایمیل قبلاً ثبت شده است."
         }), 400
 
     finally:
+
         cursor.close()
         db.close()
 
@@ -248,18 +299,22 @@ def register():
 
 @app.route("/login", methods=["POST"])
 def login():
+
     data = request.get_json(silent=True) or {}
 
     username = data.get("username")
     password = data.get("password")
 
     if not username or not password:
-        return jsonify({"message": "تمام فیلدها الزامی هستند."}), 400
+        return jsonify({
+            "message": "تمام فیلدها الزامی هستند."
+        }), 400
 
     db = connect_db()
     cursor = db.cursor(dictionary=True)
 
     try:
+
         cursor.execute(
             """
             SELECT *
@@ -268,13 +323,16 @@ def login():
             """,
             (username, username)
         )
+
         user = cursor.fetchone()
 
     finally:
+
         cursor.close()
         db.close()
 
     if user and check_password_hash(user["password"], password):
+
         session.clear()
         session["user_id"] = user["id"]
 
@@ -293,6 +351,7 @@ def login():
 
 @app.route("/logout", methods=["POST"])
 def logout():
+
     session.clear()
 
     return jsonify({
@@ -304,13 +363,17 @@ def logout():
 
 @app.route("/profile", methods=["GET"])
 def profile():
+
     if "user_id" not in session:
-        return jsonify({"message": "ابتدا وارد حساب شوید."}), 401
+        return jsonify({
+            "message": "ابتدا وارد حساب شوید."
+        }), 401
 
     db = connect_db()
     cursor = db.cursor(dictionary=True)
 
     try:
+
         cursor.execute(
             """
             SELECT fullname, username, email
@@ -323,11 +386,14 @@ def profile():
         user = cursor.fetchone()
 
         if not user:
-            return jsonify({"message": "کاربر پیدا نشد."}), 404
+            return jsonify({
+                "message": "کاربر پیدا نشد."
+            }), 404
 
         return jsonify(user)
 
     finally:
+
         cursor.close()
         db.close()
 
@@ -336,8 +402,11 @@ def profile():
 
 @app.route("/profile", methods=["PUT"])
 def update_profile():
+
     if "user_id" not in session:
-        return jsonify({"message": "ابتدا وارد حساب شوید."}), 401
+        return jsonify({
+            "message": "ابتدا وارد حساب شوید."
+        }), 401
 
     data = request.get_json(silent=True) or {}
 
@@ -346,12 +415,15 @@ def update_profile():
     email = data.get("email")
 
     if not fullname or not username or not email:
-        return jsonify({"message": "تمام فیلدها الزامی هستند."}), 400
+        return jsonify({
+            "message": "تمام فیلدها الزامی هستند."
+        }), 400
 
     db = connect_db()
     cursor = db.cursor()
 
     try:
+
         cursor.execute(
             """
             UPDATE users
@@ -368,12 +440,15 @@ def update_profile():
         })
 
     except Exception:
+
         db.rollback()
+
         return jsonify({
             "message": "نام کاربری یا ایمیل تکراری است."
         }), 400
 
     finally:
+
         cursor.close()
         db.close()
 
@@ -382,8 +457,11 @@ def update_profile():
 
 @app.route("/change-password", methods=["PUT"])
 def change_password():
+
     if "user_id" not in session:
-        return jsonify({"message": "ابتدا وارد حساب شوید."}), 401
+        return jsonify({
+            "message": "ابتدا وارد حساب شوید."
+        }), 401
 
     data = request.get_json(silent=True) or {}
 
@@ -391,7 +469,9 @@ def change_password():
     new_password = data.get("new_password")
 
     if not old_password or not new_password:
-        return jsonify({"message": "تمام فیلدها الزامی هستند."}), 400
+        return jsonify({
+            "message": "تمام فیلدها الزامی هستند."
+        }), 400
 
     if len(new_password) < 8:
         return jsonify({
@@ -402,6 +482,7 @@ def change_password():
     cursor = db.cursor(dictionary=True)
 
     try:
+
         cursor.execute(
             "SELECT password FROM users WHERE id = %s",
             (session["user_id"],)
@@ -409,8 +490,14 @@ def change_password():
 
         user = cursor.fetchone()
 
-        if not user or not check_password_hash(user["password"], old_password):
-            return jsonify({"message": "رمز عبور فعلی اشتباه است."}), 400
+        if not user or not check_password_hash(
+            user["password"],
+            old_password
+        ):
+
+            return jsonify({
+                "message": "رمز عبور فعلی اشتباه است."
+            }), 400
 
         hashed_password = generate_password_hash(new_password)
 
@@ -426,6 +513,7 @@ def change_password():
         })
 
     finally:
+
         cursor.close()
         db.close()
 
@@ -434,10 +522,14 @@ def change_password():
 
 @app.route("/conversations", methods=["POST"])
 def create_conversation():
+
     if "user_id" not in session:
-        return jsonify({"message": "ابتدا وارد حساب شوید."}), 401
+        return jsonify({
+            "message": "ابتدا وارد حساب شوید."
+        }), 401
 
     data = request.get_json(silent=True) or {}
+
     title = data.get("title", "گفت‌وگوی جدید")
 
     if not isinstance(title, str):
@@ -450,6 +542,7 @@ def create_conversation():
     cursor = db.cursor()
 
     try:
+
         cursor.execute(
             """
             INSERT INTO conversations (user_id, title)
@@ -466,12 +559,15 @@ def create_conversation():
         })
 
     except Exception:
+
         db.rollback()
+
         return jsonify({
             "message": "ساخت گفت‌وگو ناموفق بود."
         }), 500
 
     finally:
+
         cursor.close()
         db.close()
 
@@ -480,13 +576,17 @@ def create_conversation():
 
 @app.route("/conversations", methods=["GET"])
 def get_conversations():
+
     if "user_id" not in session:
-        return jsonify({"message": "ابتدا وارد حساب شوید."}), 401
+        return jsonify({
+            "message": "ابتدا وارد حساب شوید."
+        }), 401
 
     db = connect_db()
     cursor = db.cursor(dictionary=True)
 
     try:
+
         cursor.execute(
             """
             SELECT id, title, created_at
@@ -505,6 +605,7 @@ def get_conversations():
         return jsonify(conversations)
 
     finally:
+
         cursor.close()
         db.close()
 
@@ -513,13 +614,17 @@ def get_conversations():
 
 @app.route("/messages/<int:conversation_id>", methods=["GET"])
 def get_messages(conversation_id):
+
     if "user_id" not in session:
-        return jsonify({"message": "ابتدا وارد حساب شوید."}), 401
+        return jsonify({
+            "message": "ابتدا وارد حساب شوید."
+        }), 401
 
     db = connect_db()
     cursor = db.cursor(dictionary=True)
 
     try:
+
         conversation = get_user_conversation(
             cursor,
             conversation_id,
@@ -527,7 +632,9 @@ def get_messages(conversation_id):
         )
 
         if not conversation:
-            return jsonify({"message": "گفت‌وگو پیدا نشد."}), 404
+            return jsonify({
+                "message": "گفت‌وگو پیدا نشد."
+            }), 404
 
         cursor.execute(
             """
@@ -547,6 +654,7 @@ def get_messages(conversation_id):
         return jsonify(messages)
 
     finally:
+
         cursor.close()
         db.close()
 
@@ -555,8 +663,11 @@ def get_messages(conversation_id):
 
 @app.route("/messages", methods=["POST"])
 def save_message():
+
     if "user_id" not in session:
-        return jsonify({"message": "ابتدا وارد حساب شوید."}), 401
+        return jsonify({
+            "message": "ابتدا وارد حساب شوید."
+        }), 401
 
     data = request.get_json(silent=True) or {}
 
@@ -564,13 +675,21 @@ def save_message():
     sender = data.get("sender")
     message = data.get("message")
 
-    if not conversation_id or sender not in ["user", "assistant"] or not message:
-        return jsonify({"message": "اطلاعات پیام ناقص است."}), 400
+    if (
+        not conversation_id
+        or sender not in ["user", "assistant"]
+        or not message
+    ):
+
+        return jsonify({
+            "message": "اطلاعات پیام ناقص است."
+        }), 400
 
     db = connect_db()
     cursor = db.cursor()
 
     try:
+
         conversation = get_user_conversation(
             cursor,
             conversation_id,
@@ -578,7 +697,9 @@ def save_message():
         )
 
         if not conversation:
-            return jsonify({"message": "گفت‌وگو پیدا نشد."}), 404
+            return jsonify({
+                "message": "گفت‌وگو پیدا نشد."
+            }), 404
 
         cursor.execute(
             """
@@ -590,9 +711,12 @@ def save_message():
 
         db.commit()
 
-        return jsonify({"message": "پیام ذخیره شد."})
+        return jsonify({
+            "message": "پیام ذخیره شد."
+        })
 
     finally:
+
         cursor.close()
         db.close()
 
@@ -601,45 +725,78 @@ def save_message():
 
 @app.route("/chat", methods=["POST"])
 def chat():
-    if "user_id" not in session:
-        return jsonify({"message": "ابتدا وارد حساب شوید."}), 401
 
+    if "user_id" not in session:
+        return jsonify({
+            "message": "ابتدا وارد حساب شوید."
+        }), 401
+
+    # دریافت اطلاعات درخواست
     if request.is_json:
+
         data = request.get_json(silent=True) or {}
+
         question = str(data.get("question", "")).strip()
         conversation_id = data.get("conversation_id")
         language = data.get("language", "fa")
+
         uploaded_file = None
+
     else:
+
         question = request.form.get("question", "").strip()
         conversation_id = request.form.get("conversation_id")
         language = request.form.get("language", "fa")
+
         uploaded_file = request.files.get("file")
 
-    if not question and not (uploaded_file and uploaded_file.filename):
-        return jsonify({"message": "پیام یا فایل ارسال نشده است."}), 400
+    if not question and not (
+        uploaded_file and uploaded_file.filename
+    ):
+
+        return jsonify({
+            "message": "پیام یا فایل ارسال نشده است."
+        }), 400
 
     if language not in ["fa", "parsi", "en"]:
         language = "fa"
 
+    # استخراج متن فایل
     file_text = ""
 
     if uploaded_file and uploaded_file.filename:
-        try:
-            file_text = extract_file_text(uploaded_file)
-        except ValueError as error:
-            return jsonify({"message": str(error)}), 400
 
-    if file_text.startswith("[تصویر"):
-        if not question:
+        try:
+
+            file_text = extract_file_text(uploaded_file)
+
+        except ValueError as error:
+
             return jsonify({
-                "message": "تصویر دریافت شد؛ اما تحلیل محتوای تصویر در این نسخه فعال نیست.",
-                "answer": "تصویر دریافت شد؛ اما امکان تحلیل محتوای آن در این نسخه وجود ندارد."
+                "message": str(error)
+            }), 400
+
+    # مدیریت تصاویر
+    if file_text.startswith("[تصویر"):
+
+        if not question:
+
+            return jsonify({
+                "message": (
+                    "تصویر دریافت شد؛ اما تحلیل محتوای آن "
+                    "در این نسخه فعال نیست."
+                ),
+                "answer": (
+                    "تصویر دریافت شد؛ اما امکان تحلیل محتوای "
+                    "آن در این نسخه وجود ندارد."
+                )
             })
 
         question += "\n\n" + file_text
 
+    # مدیریت فایل‌های متنی
     elif file_text:
+
         if not question:
             question = "لطفاً محتوای فایل بارگذاری‌شده را بررسی کن."
 
@@ -649,13 +806,20 @@ def chat():
     cursor = db.cursor(dictionary=True)
 
     try:
+
         conversation = None
 
+        # بررسی گفت‌وگوی انتخاب‌شده
         if conversation_id:
+
             try:
                 conversation_id = int(conversation_id)
+
             except (ValueError, TypeError):
-                return jsonify({"message": "شناسه گفت‌وگو نامعتبر است."}), 400
+
+                return jsonify({
+                    "message": "شناسه گفت‌وگو نامعتبر است."
+                }), 400
 
             conversation = get_user_conversation(
                 cursor,
@@ -664,9 +828,14 @@ def chat():
             )
 
             if not conversation:
-                return jsonify({"message": "گفت‌وگو پیدا نشد."}), 404
 
+                return jsonify({
+                    "message": "گفت‌وگو پیدا نشد."
+                }), 404
+
+        # ساخت گفت‌وگوی جدید در صورت نیاز
         else:
+
             cursor.execute(
                 """
                 INSERT INTO conversations (user_id, title)
@@ -676,6 +845,7 @@ def chat():
             )
 
             conversation_id = cursor.lastrowid
+
             db.commit()
 
             conversation = {
@@ -683,6 +853,7 @@ def chat():
                 "title": "گفت‌وگوی جدید"
             }
 
+        # دریافت تاریخچه گفت‌وگو
         cursor.execute(
             """
             SELECT sender, message
@@ -695,7 +866,7 @@ def chat():
 
         history = cursor.fetchall()
 
-        # فیلتر جداگانه حذف شده است تا پرسش‌های تاریخی اشتباهاً رد نشوند.
+        # ساخت پیام‌های ارسالی به هوش مصنوعی
         messages_for_ai = [
             {
                 "role": "system",
@@ -704,7 +875,12 @@ def chat():
         ]
 
         for item in history[-12:]:
-            role = "assistant" if item["sender"] == "assistant" else "user"
+
+            role = (
+                "assistant"
+                if item["sender"] == "assistant"
+                else "user"
+            )
 
             messages_for_ai.append({
                 "role": role,
@@ -716,7 +892,9 @@ def chat():
             "content": question
         })
 
+        # ارسال درخواست به هوش مصنوعی
         try:
+
             response = client.chat.completions.create(
                 model="deepseek-chat",
                 messages=messages_for_ai,
@@ -730,11 +908,17 @@ def chat():
                 answer = "پاسخی از سرویس هوش مصنوعی دریافت نشد."
 
         except Exception as error:
-            app.logger.exception("AI request failed: %s", error)
+
+            app.logger.exception(
+                "AI request failed: %s",
+                error
+            )
+
             return jsonify({
                 "message": "در دریافت پاسخ از هوش مصنوعی مشکلی پیش آمد."
             }), 502
 
+        # ذخیره پیام کاربر
         cursor.execute(
             """
             INSERT INTO messages (conversation_id, sender, message)
@@ -743,6 +927,7 @@ def chat():
             (conversation_id, "user", question)
         )
 
+        # ذخیره پاسخ هوش مصنوعی
         cursor.execute(
             """
             INSERT INTO messages (conversation_id, sender, message)
@@ -751,7 +936,9 @@ def chat():
             (conversation_id, "assistant", answer)
         )
 
+        # تنظیم عنوان گفت‌وگو بر اساس اولین پرسش
         if conversation["title"] == "گفت‌وگوی جدید":
+
             title = question[:60]
 
             cursor.execute(
@@ -760,7 +947,11 @@ def chat():
                 SET title = %s
                 WHERE id = %s AND user_id = %s
                 """,
-                (title, conversation_id, session["user_id"])
+                (
+                    title,
+                    conversation_id,
+                    session["user_id"]
+                )
             )
 
         db.commit()
@@ -771,14 +962,20 @@ def chat():
         })
 
     except Exception as error:
+
         db.rollback()
-        app.logger.exception("Chat processing failed: %s", error)
+
+        app.logger.exception(
+            "Chat processing failed: %s",
+            error
+        )
 
         return jsonify({
             "message": "در پردازش پیام مشکلی پیش آمد."
         }), 500
 
     finally:
+
         cursor.close()
         db.close()
 
@@ -787,17 +984,24 @@ def chat():
 
 @app.route("/translate-titles", methods=["POST"])
 def translate_titles():
+
     if "user_id" not in session:
-        return jsonify({"message": "ابتدا وارد حساب شوید."}), 401
+        return jsonify({
+            "message": "ابتدا وارد حساب شوید."
+        }), 401
 
     data = request.get_json(silent=True) or {}
 
-    # فرانت‌اند آرایه‌ای از متن عنوان‌ها با نام texts می‌فرستد.
+    # دریافت عنوان‌ها از فرانت‌اند
     titles = data.get("texts", data.get("titles", []))
+
     language = data.get("language", "fa")
 
     if not isinstance(titles, list):
-        return jsonify({"message": "فهرست عنوان‌ها نامعتبر است."}), 400
+
+        return jsonify({
+            "message": "فهرست عنوان‌ها نامعتبر است."
+        }), 400
 
     if language not in ["fa", "parsi", "en"]:
         language = "fa"
@@ -809,14 +1013,22 @@ def translate_titles():
     ]
 
     if not clean_titles:
-        return jsonify({"translations": []})
+        return jsonify({
+            "translations": []
+        })
 
+    # نیازی به ترجمه فارسی نیست
     if language == "fa":
-        return jsonify({"translations": clean_titles})
+
+        return jsonify({
+            "translations": clean_titles
+        })
 
     try:
+
         response = client.chat.completions.create(
             model="deepseek-chat",
+
             messages=[
                 {
                     "role": "system",
@@ -828,23 +1040,31 @@ def translate_titles():
                         "Do not add explanations."
                     )
                 },
+
                 {
                     "role": "user",
-                    "content": json.dumps(clean_titles, ensure_ascii=False)
+                    "content": json.dumps(
+                        clean_titles,
+                        ensure_ascii=False
+                    )
                 }
             ],
+
             temperature=0,
             max_tokens=1000
         )
 
         content = response.choices[0].message.content or ""
+
         start = content.find("[")
         end = content.rfind("]")
 
         if start == -1 or end == -1:
             raise ValueError("پاسخ ترجمه معتبر نیست.")
 
-        translations = json.loads(content[start:end + 1])
+        translations = json.loads(
+            content[start:end + 1]
+        )
 
         if not isinstance(translations, list):
             raise ValueError("ساختار ترجمه معتبر نیست.")
@@ -853,13 +1073,20 @@ def translate_titles():
             raise ValueError("تعداد عنوان‌های ترجمه‌شده نادرست است.")
 
         translations = [
-            str(item) for item in translations
+            str(item)
+            for item in translations
         ]
 
-        return jsonify({"translations": translations})
+        return jsonify({
+            "translations": translations
+        })
 
     except Exception as error:
-        app.logger.exception("Title translation failed: %s", error)
+
+        app.logger.exception(
+            "Title translation failed: %s",
+            error
+        )
 
         return jsonify({
             "message": "ترجمه عنوان‌ها انجام نشد.",
@@ -867,7 +1094,12 @@ def translate_titles():
         }), 200
 
 
-# -------------------- Run --------------------
+# -------------------- Run Application --------------------
 
 if __name__ == "__main__":
-    app.run(debug=False)
+
+    app.run(
+        host="0.0.0.0",
+        port=5000,
+        debug=False
+    )
