@@ -196,9 +196,8 @@ document.addEventListener("DOMContentLoaded", function() {
                localStorage.getItem("siteLanguage") || "fa"
        );
 
-        window.location.replace(
-             "https://iranhistory-ai-frontend.onrender.com/chat.html"
-         );
+        window.location.href = "https://iranhistory-ai-frontend.onrender.com/chat.html";
+            
         } catch (error) {
 
             console.error(error);
