@@ -1080,10 +1080,20 @@ function initChat() {
 
         if (!response.ok) {
 
-            window.location.replace("./login.html");
-            throw new Error("Login required");
+    const errorText = await response.text();
 
-        }
+    console.log("PROFILE STATUS:", response.status);
+    console.log("PROFILE ERROR:", errorText);
+
+    alert(
+        "Profile Error: " +
+        response.status +
+        "\n" +
+        errorText
+    );
+
+    throw new Error("Profile request failed");
+}
 
         return response.json();
 
