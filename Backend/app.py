@@ -24,7 +24,8 @@ app.secret_key = os.getenv(
 )
 
 app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024
-app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SAMESITE"] = "None"
+app.config["SESSION_COOKIE_SECURE"] = True
 
 
 client = OpenAI(
