@@ -813,9 +813,11 @@ function initChat() {
         formData.append("question", question);
         formData.append("conversation_id", conversationForRequest);
 
-        if (selectedFile) {
-            formData.append("file", selectedFile);
-        }
+      const fileToSend = selectedFile;
+
+ if (fileToSend) {
+    formData.append("file", fileToSend);
+}
 
         const displayedMessage = selectedFile
             ? (question ? question + "\n" : "") +
