@@ -1,4 +1,4 @@
-const API = "https://iranhistory-ai.onrender.com";
+
 document.addEventListener("DOMContentLoaded", function () {
 
     const guestButtons = document.getElementById("guestButtons");
