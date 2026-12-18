@@ -1,11 +1,6 @@
 
 document.addEventListener("DOMContentLoaded", function () {
 
-    // در صفحه چت، مدیریت حساب با chat.js انجام می‌شود
-    if (document.getElementById("messages")) {
-        return;
-    }
-
     const guestButtons = document.getElementById("guestButtons");
     const userAccount = document.getElementById("userAccount");
 
@@ -22,13 +17,17 @@ document.addEventListener("DOMContentLoaded", function () {
         method: "GET",
         credentials: "include"
     })
+
     .then(function (response) {
+
         if (!response.ok) {
             throw new Error("Not logged in");
         }
 
         return response.json();
+
     })
+
     .then(function (user) {
 
         if (guestButtons) {
@@ -39,24 +38,23 @@ document.addEventListener("DOMContentLoaded", function () {
             userAccount.style.display = "flex";
         }
 
-        const avatar = document.getElementById("avatarInitial");
-        const menuAvatar = document.getElementById("menuAvatarInitial");
-        const username = document.getElementById("menuUsername");
-        const sidebarUsername = document.getElementById("sidebarUsername");
-
         const fullname = user.fullname || "";
-        const userName = user.username || "کاربر";
+        const username = user.username || "کاربر";
 
         const initial = fullname.trim()
             ? fullname.trim().charAt(0)
-            : userName.trim().charAt(0);
+            : username.trim().charAt(0);
+
+        const avatar = document.getElementById("avatarInitial");
+        const menuAvatar = document.getElementById("menuAvatarInitial");
+        const menuUsername = document.getElementById("menuUsername");
 
         if (avatar) avatar.textContent = initial || "؟";
         if (menuAvatar) menuAvatar.textContent = initial || "؟";
-        if (username) username.textContent = userName;
-        if (sidebarUsername) sidebarUsername.textContent = userName;
+        if (menuUsername) menuUsername.textContent = username;
 
     })
+
     .catch(function (error) {
 
         if (guestButtons) {
@@ -70,6 +68,7 @@ document.addEventListener("DOMContentLoaded", function () {
         console.log("وضعیت ورود:", error);
 
     })
+
     .finally(function () {
         document.body.classList.remove("checking-account");
     });
@@ -103,16 +102,17 @@ document.addEventListener("DOMContentLoaded", function () {
                 method: "POST",
                 credentials: "include"
             })
+
             .then(function (response) {
 
                 if (response.ok) {
-                    sessionStorage.removeItem("pendingQuestion");
                     window.location.href = "./index.html";
                 } else {
                     alert("خروج انجام نشد.");
                 }
 
             })
+
             .catch(function () {
                 alert("ارتباط با سرور برقرار نشد.");
             });
