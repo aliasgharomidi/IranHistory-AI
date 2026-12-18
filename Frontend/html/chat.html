@@ -203,47 +203,31 @@
 
   
     
-    <script>
-
-        fetch("https://iranhistory-ai.onrender.com/profile, {
-            method: "GET",
-            credentials: "include"
-        })
-
-        .then(function(response) {
-
-            if (!response.ok) {
-                window.location.replace("./login.html");
-                return null;
-            }
-
-            return response.json();
-
-        })
-
-        .then(function(user) {
-
-            if (!user) return;
-
-            document.body.style.visibility = "visible";
-
-            var chatScript = document.createElement("script");
-            chatScript.src = "../js/chat.js";
-
-            document.body.appendChild(chatScript);
-
-        })
-
-        .catch(function(error) {
-
-            console.log("Login error:", error);
+   <script>
+    fetch("https://iranhistory-ai.onrender.com/profile", {
+        method: "GET",
+        credentials: "include"
+    })
+    .then(function(response) {
+        if (!response.ok) {
             window.location.replace("./login.html");
+            return null;
+        }
 
-        });
+        return response.json();
+    })
+    .then(function(user) {
+        if (!user) return;
 
-    </script>
-    <script src="../js/chat.js"></script>
-    <script src="../js/account.js"></script>
+        document.body.style.visibility = "visible";
+    })
+    .catch(function(error) {
+        console.log("Login error:", error);
+        window.location.replace("./login.html");
+    });
+</script>
 
+<script src="../js/chat.js"></script>
+<script src="../js/account.js"></script>
 </body>
 </html>
