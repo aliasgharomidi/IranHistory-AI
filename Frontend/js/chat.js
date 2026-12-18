@@ -130,6 +130,8 @@ function initChat() {
     const menuUsername = document.getElementById("menuUsername");
     const sidebarUsername = document.getElementById("sidebarUsername");
 
+    // ساخت پنجره نام‌گذاری گفت‌وگو
+
     const modalOverlay = document.createElement("div");
 
     modalOverlay.className = "modal-overlay";
@@ -165,6 +167,9 @@ function initChat() {
     const conversationNameInput = document.getElementById("conversationNameInput");
     const confirmChatName = document.getElementById("confirmChatName");
     const cancelChatName = document.getElementById("cancelChatName");
+
+
+    // ترجمه عنوان گفت‌وگوها
 
     async function translateTitles(titles, language) {
 
@@ -251,6 +256,9 @@ function initChat() {
         }
     }
 
+
+    // نمایش پیام خوش‌آمدگویی
+
     function showWelcome() {
 
         if (!messages) return;
@@ -272,6 +280,9 @@ function initChat() {
         messages.appendChild(welcome);
     }
 
+
+    // اضافه کردن پیام
+
     function addMessage(text, sender) {
 
         if (!messages) return null;
@@ -289,6 +300,9 @@ function initChat() {
 
         return message;
     }
+
+
+    // نمایش پیام‌های گفت‌وگو
 
     function renderConversation() {
 
@@ -312,6 +326,9 @@ function initChat() {
 
         messages.scrollTop = messages.scrollHeight;
     }
+
+
+    // تغییر زبان سایت
 
     function applyLanguage(code) {
 
@@ -380,6 +397,9 @@ function initChat() {
         loadConversations();
     }
 
+
+    // باز کردن پنجره نام‌گذاری
+
     function openNameModal() {
 
         conversationNameInput.value = "";
@@ -389,9 +409,15 @@ function initChat() {
         conversationNameInput.focus();
     }
 
+
+    // بستن پنجره نام‌گذاری
+
     function closeNameModal() {
         modalOverlay.classList.remove("show");
     }
+
+
+    // منوی انتخاب زبان
 
     if (languageButton && languageOptions) {
 
@@ -424,6 +450,9 @@ function initChat() {
 
         });
     }
+
+
+    // دریافت تاریخچه گفت‌وگوها
 
     async function loadConversations() {
 
@@ -495,7 +524,10 @@ function initChat() {
         }
     }
 
-    async function createConversation(customTitle) {
+
+    // ساخت گفت‌وگوی جدید
+
+    async function createConversation(customTitle, keepSelectedFile) {
 
         const response = await fetch(API + "/conversations", {
 
@@ -528,13 +560,20 @@ function initChat() {
         currentRawMessages = [];
         renderVersion++;
 
-        clearSelectedFile();
+        // هنگام ارسال اولین فایل، فایل انتخاب‌شده پاک نشود
+        if (!keepSelectedFile) {
+            clearSelectedFile();
+        }
+
         showWelcome();
 
         await loadConversations();
 
         return currentConversationId;
     }
+
+
+    // تأیید ساخت گفت‌وگو
 
     async function confirmNewConversation() {
 
@@ -546,7 +585,7 @@ function initChat() {
 
         try {
 
-            await createConversation(customTitle);
+            await createConversation(customTitle, false);
 
             closeNameModal();
 
@@ -591,6 +630,9 @@ function initChat() {
         }
 
     });
+
+
+    // باز کردن گفت‌وگوی قبلی
 
     async function openConversation(id) {
 
@@ -645,6 +687,9 @@ function initChat() {
         }
     }
 
+
+    // پاک کردن فایل انتخاب‌شده
+
     function clearSelectedFile() {
 
         selectedFile = null;
@@ -672,6 +717,9 @@ function initChat() {
         }
     }
 
+
+    // ارسال پیام و فایل
+
     async function sendMessage() {
 
         if (sendingMessage) return;
@@ -691,7 +739,10 @@ function initChat() {
         try {
 
             if (!currentConversationId) {
-                await createConversation("");
+
+                // فایل انتخاب‌شده هنگام ساخت گفت‌وگو حفظ می‌شود
+                await createConversation("", true);
+
             }
 
         } catch (error) {
@@ -819,9 +870,15 @@ function initChat() {
         }
     }
 
+
+    // دکمه ارسال
+
     if (sendButton) {
         sendButton.addEventListener("click", sendMessage);
     }
+
+
+    // ارسال با Enter
 
     if (messageInput) {
 
@@ -837,6 +894,9 @@ function initChat() {
         });
     }
 
+
+    // گفت‌وگوی جدید
+
     if (newChatButton) {
 
         newChatButton.addEventListener("click", function() {
@@ -847,6 +907,9 @@ function initChat() {
 
         });
     }
+
+
+    // باز و بسته کردن سایدبار
 
     if (sidebarToggle && sidebar) {
 
@@ -890,6 +953,9 @@ function initChat() {
 
     }
 
+
+    // انتخاب فایل
+
     if (fileButton && fileInput) {
 
         fileButton.addEventListener("click", function() {
@@ -900,56 +966,55 @@ function initChat() {
 
     if (fileInput) {
 
-if (fileInput) {
+        fileInput.addEventListener("change", function() {
 
-    fileInput.addEventListener("change", function() {
+            if (!fileInput.files.length) return;
 
-        if (!fileInput.files.length) return;
+            // ابتدا فایل انتخاب‌شده را ذخیره می‌کنیم
+            const file = fileInput.files[0];
 
-        // ابتدا فایل انتخاب‌شده را ذخیره می‌کنیم
-        const file = fileInput.files[0];
+            if (imageURL) {
+                URL.revokeObjectURL(imageURL);
+                imageURL = null;
+            }
 
-        // پاک کردن پیش‌نمایش قبلی
-        if (imageURL) {
-            URL.revokeObjectURL(imageURL);
-            imageURL = null;
-        }
+            selectedFile = file;
 
-        selectedFile = file;
+            if (fileName) {
+                fileName.textContent = file.name;
+            }
 
-        if (fileName) {
-            fileName.textContent = file.name;
-        }
+            if (filePreview) {
+                filePreview.style.display = "flex";
+            }
 
-        if (filePreview) {
-            filePreview.style.display = "flex";
-        }
+            if (imagePreview) {
+                imagePreview.src = "";
+                imagePreview.style.display = "none";
+            }
 
-        if (imagePreview) {
-            imagePreview.src = "";
-            imagePreview.style.display = "none";
-        }
-
-        if (
-            file.type.startsWith("image/") &&
-            imagePreview
-        ) {
-            imageURL = URL.createObjectURL(file);
-            imagePreview.src = imageURL;
-            imagePreview.style.display = "block";
-        }
-
-    });
-}
+            if (
+                file.type.startsWith("image/") &&
+                imagePreview
+            ) {
+                imageURL = URL.createObjectURL(file);
+                imagePreview.src = imageURL;
+                imagePreview.style.display = "block";
+            }
 
         });
+
     }
+
+
+    // حذف فایل انتخاب‌شده
 
     if (removeFile) {
         removeFile.addEventListener("click", clearSelectedFile);
     }
 
 
+    // منوی حساب کاربری
 
     if (accountButton && accountMenu) {
 
@@ -974,6 +1039,9 @@ if (fileInput) {
         }
 
     });
+
+
+    // خروج از حساب کاربری
 
     if (logoutButton) {
 
@@ -1011,10 +1079,15 @@ if (fileInput) {
     }
 
 
+    // دریافت اطلاعات پروفایل
+
     fetch(API + "/profile", {
+
         method: "GET",
         credentials: "include"
+
     })
+
     .then(function(response) {
 
         if (!response.ok) {
@@ -1025,6 +1098,7 @@ if (fileInput) {
         return response.json();
 
     })
+
     .then(function(user) {
 
         if (!user) return;
@@ -1058,7 +1132,10 @@ if (fileInput) {
 
         if (pendingQuestion) {
 
-            messageInput.value = pendingQuestion;
+            if (messageInput) {
+                messageInput.value = pendingQuestion;
+            }
+
             sessionStorage.removeItem("pendingQuestion");
             sendMessage();
 
@@ -1069,6 +1146,7 @@ if (fileInput) {
         }
 
     })
+
     .catch(function(error) {
 
         console.log("Profile error:", error);
@@ -1077,8 +1155,15 @@ if (fileInput) {
 
 }
 
+
+// اجرای کد بعد از بارگذاری صفحه
+
 if (document.readyState === "loading") {
+
     document.addEventListener("DOMContentLoaded", initChat);
+
 } else {
+
     initChat();
+
 }
