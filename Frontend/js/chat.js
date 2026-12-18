@@ -784,6 +784,12 @@ function initChat() {
                 );
             }
 
+            // فقط پس از ارسال موفق، همان فایلی که ارسال شده پاک می‌شود.
+            // اگر کاربر فایل جدیدی انتخاب کرده باشد، آن فایل باقی می‌ماند.
+            if (fileToSend && selectedFile === fileToSend) {
+                clearSelectedFile();
+            }
+
             if (Number(conversationForRequest) !==
                 Number(currentConversationId)) {
                 return;
@@ -797,12 +803,6 @@ function initChat() {
                 message: data.answer,
                 sender: "assistant"
             });
-
-            // پس از پاسخ موفق، فایل ارسال‌شده پاک می‌شود.
-            // در صورت خطا، فایل برای تلاش دوباره باقی می‌ماند.
-            if (selectedFile === fileToSend) {
-                clearSelectedFile();
-            }
 
             renderConversation();
 
