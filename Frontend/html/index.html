@@ -174,31 +174,30 @@
 
 
     <script>
-        document.getElementById("chatbotLink").addEventListener("click", function(event) {
+    document.getElementById("chatbotLink").addEventListener("click", function(event) {
 
-            event.preventDefault();
+        event.preventDefault();
 
-            fetch("https://iranhistory-ai.onrender.com/profile", {
-                method: "GET",
-                credentials: "include"
-            })
+        fetch("https://iranhistory-ai.onrender.com/profile", {
+            method: "GET",
+            credentials: "include"
+        })
+        .then(function(response) {
 
-            .then(function(response) {
+            if (response.ok) {
+                window.location.href = "./chat.html";
+            } else {
+                alert("نشست ورود شما تأیید نشد. لطفاً دوباره وارد شوید.");
+            }
 
-                if (response.ok) {
-                    window.location.href = "./chat.html";
-                } else {
-                    window.location.href = "./login.html";
-                }
-
-            })
-
-            .catch(function() {
-                window.location.href = "./login.html";
-            });
-
+        })
+        .catch(function(error) {
+            alert("ارتباط با سرور برقرار نشد.");
+            console.log(error);
         });
-    </script>
+
+    });
+</script>
 
     <script src="../js/script.js"></script>
     <script src="../js/account.js"></script>
