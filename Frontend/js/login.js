@@ -200,8 +200,9 @@ document.addEventListener("DOMContentLoaded", function() {
             
         } catch (error) {
 
-            console.error(error);
-            alert(translate("serverText"));
+           console.error("LOGIN ERROR:", error);
+localStorage.setItem("loginError", error.message);
+alert("خطا: " + error.message);
 
         } finally {
 
