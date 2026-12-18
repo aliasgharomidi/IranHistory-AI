@@ -1,5 +1,5 @@
 
-const API = "https://iranhistory-ai.ethiodeploy.xyz";
+const API = "https://iranhistory-ai.onrender.com";
 
 let currentConversationId = null;
 let selectedLanguage = localStorage.getItem("siteLanguage") || "fa";
