@@ -1,4 +1,3 @@
-
 const API = "https://iranhistory-ai.onrender.com";
 const TYPING_SPEED = 100;
 const DB_NAME = "IranHistoryAI";
@@ -650,8 +649,12 @@ function initChat() {
         return message;
     }
 
+    // اصلاح‌شده: در صورت پیدا نشدن پیام قبلی، false برمی‌گرداند
+    // تا درخواست از مسیر عادی /chat دوباره ارسال شود.
     async function retryPreviousRequest(requestData) {
-        if (!requestData || !requestData.userMessageId) return;
+        if (!requestData || !requestData.userMessageId) {
+            return false;
+        }
 
         const response = await fetch(API + "/chat/retry", {
             method: "POST",
@@ -663,7 +666,9 @@ function initChat() {
             })
         });
 
-        if (response.ok) return;
+        if (response.ok) {
+            return true;
+        }
 
         let data = {};
 
@@ -671,18 +676,23 @@ function initChat() {
             data = await response.json();
         } catch (error) {}
 
-        const errorText = String(data.message || data.error || "").toLowerCase();
+        const errorText = String(
+            data.message || data.error || ""
+        ).toLowerCase();
 
         const missingMessage =
             response.status === 404 &&
             (
                 errorText.includes("not found") ||
                 errorText.includes("یافت نشد") ||
+                errorText.includes("پیدا نشد") ||
                 errorText.includes("وجود ندارد") ||
                 errorText.includes("message")
             );
 
-        if (missingMessage) return;
+        if (missingMessage) {
+            return false;
+        }
 
         throw new Error(
             data.message ||
@@ -718,10 +728,19 @@ function initChat() {
                     throw new Error(translations[selectedLanguage].retryError);
                 }
 
-                await retryPreviousRequest(requestData);
+                // اگر پیام در دیتابیس موجود نباشد، درخواست جدید ساخته می‌شود.
+                const retryAvailable = await retryPreviousRequest(requestData);
+
+                if (!retryAvailable) {
+                    requestData.userMessageId = null;
+                }
 
                 const userExists = currentRawMessages.some(item =>
-                    item.localRequestId === requestData.localRequestId
+                    item.localRequestId === requestData.localRequestId ||
+                    (
+                        item.sender === "user" &&
+                        item.message === requestData.displayedMessage
+                    )
                 );
 
                 if (!userExists) {
@@ -1444,18 +1463,46 @@ function initChat() {
                 ? data
                 : (data.messages || []);
 
-            currentRawMessages = messageList.map(item => ({
-                id: item.id,
-                message: item.message,
-                sender: item.sender
-            }));
-
             const pendingRetry = retryRequestsByConversation[String(id)];
+
+            // اصلاح‌شده: شناسه محلی درخواست برای پیام‌های بازیابی‌شده
+            // نیز حفظ می‌شود تا پیام تکراری ساخته نشود.
+            currentRawMessages = messageList.map(item => {
+                const restoredMessage = {
+                    id: item.id,
+                    message: item.message,
+                    sender: item.sender
+                };
+
+                if (pendingRetry && item.sender === "user") {
+                    if (
+                        item.message === pendingRetry.displayedMessage ||
+                        Number(item.id) === Number(pendingRetry.userMessageId)
+                    ) {
+                        restoredMessage.localRequestId =
+                            pendingRetry.localRequestId;
+                    }
+                }
+
+                if (
+                    pendingRetry &&
+                    item.sender === "assistant" &&
+                    item.message === pendingRetry.latestAnswer
+                ) {
+                    restoredMessage.localRequestId =
+                        pendingRetry.localRequestId;
+                }
+
+                return restoredMessage;
+            });
 
             if (pendingRetry) {
                 const userExists = currentRawMessages.some(item =>
-                    item.message === pendingRetry.displayedMessage &&
-                    item.sender === "user"
+                    item.localRequestId === pendingRetry.localRequestId ||
+                    (
+                        item.message === pendingRetry.displayedMessage &&
+                        item.sender === "user"
+                    )
                 );
 
                 if (!userExists) {
@@ -1465,6 +1512,16 @@ function initChat() {
                         message: pendingRetry.displayedMessage,
                         sender: "user"
                     });
+                } else {
+                    const existingUser = currentRawMessages.find(item =>
+                        item.message === pendingRetry.displayedMessage &&
+                        item.sender === "user"
+                    );
+
+                    if (existingUser) {
+                        existingUser.localRequestId =
+                            pendingRetry.localRequestId;
+                    }
                 }
 
                 const assistantExists = currentRawMessages.some(item =>
@@ -1472,12 +1529,11 @@ function initChat() {
                     item.sender === "assistant"
                 );
 
-                if (!assistantExists) {
+                if (!assistantExists && pendingRetry.latestAnswer) {
                     currentRawMessages.push({
                         id: null,
                         localRequestId: pendingRetry.localRequestId,
-                        message: pendingRetry.latestAnswer ||
-                            translations[selectedLanguage].stopped,
+                        message: pendingRetry.latestAnswer,
                         sender: "assistant"
                     });
                 }
@@ -1840,7 +1896,11 @@ function initChat() {
 
         if (isRetry) {
             const userExists = currentRawMessages.some(item =>
-                item.localRequestId === localRequestId
+                item.localRequestId === localRequestId ||
+                (
+                    item.sender === "user" &&
+                    item.message === displayedMessage
+                )
             );
 
             if (!userExists) {
