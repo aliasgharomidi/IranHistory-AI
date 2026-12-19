@@ -34,7 +34,8 @@
 
             <div class="sidebar-profile" id="userAccount">
 
-                <button class="profile-circle" id="accountButton" type="button">
+                <button class="profile-circle" id="accountButton" type="button"
+                    aria-label="منوی حساب کاربری">
                     <span id="avatarInitial">؟</span>
                 </button>
 
@@ -79,7 +80,12 @@
 
             <header class="chat-header">
 
-                <button id="sidebarToggle" type="button" aria-label="نمایش یا مخفی کردن منو">☰</button>
+                <button
+                    id="sidebarToggle"
+                    type="button"
+                    aria-label="نمایش یا مخفی کردن منو">
+                    ☰
+                </button>
 
                 <h3 data-key="title">
                     دستیار هوشمند تاریخ ایران
@@ -87,7 +93,10 @@
 
                 <div class="language-dropdown">
 
-                    <button class="language-button" id="languageButton" type="button">
+                    <button
+                        class="language-button"
+                        id="languageButton"
+                        type="button">
                         <span id="selectedLanguage">فارسی</span>
                         <span>⌄</span>
                     </button>
@@ -115,6 +124,7 @@
             <section class="messages" id="messages">
 
                 <div class="welcome">
+
                     <h1 data-key="welcome">
                         به IranHistory AI خوش آمدید
                     </h1>
@@ -122,6 +132,7 @@
                     <p data-key="description">
                         درباره تاریخ، تمدن و فرهنگ ایران سؤال کنید.
                     </p>
+
                 </div>
 
             </section>
@@ -138,7 +149,10 @@
 
             <footer class="chat-footer">
 
-                <div class="file-preview" id="filePreview" style="display: none;">
+                <div
+                    class="file-preview"
+                    id="filePreview"
+                    style="display: none;">
 
                     <img
                         id="imagePreview"
@@ -149,7 +163,10 @@
 
                     <span id="fileName"></span>
 
-                    <button type="button" id="removeFile" title="حذف فایل">
+                    <button
+                        type="button"
+                        id="removeFile"
+                        title="حذف فایل">
                         ×
                     </button>
 
@@ -170,7 +187,11 @@
                         hidden
                     >
 
-                    <button type="button" id="fileButton" title="انتخاب فایل" aria-label="انتخاب فایل">
+                    <button
+                        type="button"
+                        id="fileButton"
+                        title="انتخاب فایل"
+                        aria-label="انتخاب فایل">
                         📎
                     </button>
 
@@ -193,27 +214,85 @@
     </div>
 
     <script>
-        fetch("https://iranhistory-ai.onrender.com/profile", {
-            method: "GET",
-            credentials: "include"
-        })
-        .then(function(response) {
-            if (!response.ok) {
+        (function () {
+
+            const API = "https://iranhistory-ai.onrender.com";
+
+            fetch(API + "/profile", {
+                method: "GET",
+                credentials: "include",
+                headers: {
+                    "Accept": "application/json"
+                }
+            })
+            .then(function (response) {
+
+                if (!response.ok) {
+                    window.location.replace("./login.html");
+                    return null;
+                }
+
+                return response.json();
+
+            })
+            .then(function (user) {
+
+                if (!user) return;
+
+                const username =
+                    user.username ||
+                    user.fullname ||
+                    user.name ||
+                    "کاربر";
+
+                const initial = username.trim().charAt(0) || "؟";
+
+                const sidebarUsername =
+                    document.getElementById("sidebarUsername");
+
+                const menuUsername =
+                    document.getElementById("menuUsername");
+
+                const avatarInitial =
+                    document.getElementById("avatarInitial");
+
+                const menuAvatarInitial =
+                    document.getElementById("menuAvatarInitial");
+
+                if (sidebarUsername) {
+                    sidebarUsername.textContent = username;
+                }
+
+                if (menuUsername) {
+                    menuUsername.textContent = username;
+                }
+
+                if (avatarInitial) {
+                    avatarInitial.textContent = initial;
+                }
+
+                if (menuAvatarInitial) {
+                    menuAvatarInitial.textContent = initial;
+                }
+
+                document.body.style.visibility = "visible";
+
+                document.dispatchEvent(
+                    new CustomEvent("chatUserLoaded", {
+                        detail: user
+                    })
+                );
+
+            })
+            .catch(function (error) {
+
+                console.error("Login error:", error);
+
                 window.location.replace("./login.html");
-                return null;
-            }
 
-            return response.json();
-        })
-        .then(function(user) {
-            if (!user) return;
+            });
 
-            document.body.style.visibility = "visible";
-        })
-        .catch(function(error) {
-            console.log("Login error:", error);
-            window.location.replace("./login.html");
-        });
+        })();
     </script>
 
     <script src="../js/chat.js"></script>
