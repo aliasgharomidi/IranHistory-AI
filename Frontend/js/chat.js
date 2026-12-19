@@ -89,9 +89,9 @@ const translations = {
         fileTitle: "Choose file",
         file: "File:",
         logout: "Could not log out.",
+        logoutText: "Log out",
         serverError: "Could not connect to the server.",
         editProfile: "Edit profile",
-        logoutText: "Log out",
         profile: "Profile",
         nameTitle: "Conversation name",
         nameDescription: "Choose a name for your new conversation. If you leave it blank, your first question will become its title.",
@@ -134,7 +134,7 @@ function initChat() {
     const sidebarUsername = document.getElementById("sidebarUsername");
 
 
-    // ساخت پنجره انتخاب نام گفت‌وگو
+    // پنجره انتخاب نام گفت‌وگو
 
     const modalOverlay = document.createElement("div");
     modalOverlay.className = "modal-overlay";
@@ -161,7 +161,7 @@ function initChat() {
     const cancelChatName = document.getElementById("cancelChatName");
 
 
-    // تبدیل عنوان گفت‌وگوها
+    // ترجمه عنوان گفت‌وگوها
 
     async function translateTitles(titles, language) {
         if (language === "fa" || !titles.length) {
@@ -236,7 +236,7 @@ function initChat() {
     }
 
 
-    // نمایش صفحه خوش‌آمدگویی
+    // صفحه خوش‌آمدگویی
 
     function showWelcome() {
         if (!messages) return;
@@ -279,7 +279,7 @@ function initChat() {
     }
 
 
-    // نمایش انیمیشن انتظار
+    // نمایش انتظار
 
     function showThinking() {
         if (!messages) return null;
@@ -304,7 +304,7 @@ function initChat() {
     }
 
 
-    // نمایش تایپ‌شونده پاسخ
+    // تایپ تدریجی پاسخ
 
     function typeAnswer(element, text) {
         return new Promise(function(resolve) {
@@ -346,7 +346,7 @@ function initChat() {
     }
 
 
-    // نمایش تاریخچه
+    // نمایش پیام‌های گفت‌وگو
 
     function renderConversation() {
         if (!messages) return;
@@ -465,7 +465,7 @@ function initChat() {
     }
 
 
-    // دریافت تاریخچه گفت‌وگوها
+    // دریافت تاریخچه
 
     async function loadConversations() {
         const thisHistory = ++historyVersion;
@@ -749,6 +749,75 @@ function initChat() {
     }
 
 
+    // پردازش رویدادهای SSE
+
+    function processSSEEvent(eventText, state) {
+        const lines = eventText.split(/\r?\n/);
+
+        for (const line of lines) {
+            if (!line.startsWith("data:")) {
+                continue;
+            }
+
+            const jsonText = line.substring(5).trim();
+
+            if (!jsonText || jsonText === "[DONE]") {
+                continue;
+            }
+
+            let eventData;
+
+            try {
+                eventData = JSON.parse(jsonText);
+            } catch (error) {
+                console.log("SSE parse error:", error);
+                continue;
+            }
+
+            if (eventData.type === "chunk") {
+                const content = String(eventData.content || "");
+
+                if (!content) continue;
+
+                state.answer += content;
+
+                if (state.answerElement) {
+                    state.answerElement.textContent = state.answer;
+                } else {
+                    if (state.loading) {
+                        state.loading.remove();
+                        state.loading = null;
+                    }
+
+                    state.answerElement = addMessage(
+                        state.answer,
+                        "ai"
+                    );
+                }
+
+                if (messages) {
+                    messages.scrollTop = messages.scrollHeight;
+                }
+            }
+
+            if (eventData.type === "done") {
+                state.finished = true;
+
+                if (eventData.conversation_id) {
+                    state.conversationId = eventData.conversation_id;
+                }
+            }
+
+            if (eventData.type === "error") {
+                throw new Error(
+                    eventData.message ||
+                    translations[selectedLanguage].chatError
+                );
+            }
+        }
+    }
+
+
     // ارسال پیام به هوش مصنوعی
 
     async function sendMessage() {
@@ -774,7 +843,6 @@ function initChat() {
             if (!currentConversationId) {
                 await createConversation("", true);
             }
-
         } catch (error) {
             console.log(error);
             alert(translations[selectedLanguage].createError);
@@ -820,9 +888,13 @@ function initChat() {
 
         renderConversation();
 
-        // نمایش وضعیت انتظار
-
-        const loading = showThinking();
+        const state = {
+            answer: "",
+            answerElement: null,
+            loading: showThinking(),
+            finished: false,
+            conversationId: conversationForRequest
+        };
 
         try {
             const response = await fetch(API + "/chat", {
@@ -831,18 +903,115 @@ function initChat() {
                 body: formData
             });
 
-            const data = await response.json();
-
             if (!response.ok) {
+                const errorText = await response.text();
+
+                let errorMessage =
+                    translations[languageForDisplay].chatError;
+
+                try {
+                    const errorData = JSON.parse(errorText);
+
+                    errorMessage =
+                        errorData.message ||
+                        errorData.error ||
+                        errorMessage;
+                } catch (error) {
+                    if (errorText) {
+                        errorMessage = errorText;
+                    }
+                }
+
+                throw new Error(errorMessage);
+            }
+
+            const contentType =
+                response.headers.get("content-type") || "";
+
+            // پشتیبانی از پاسخ JSON
+
+            if (contentType.includes("application/json")) {
+                const data = await response.json();
+
+                if (state.loading) {
+                    state.loading.remove();
+                    state.loading = null;
+                }
+
+                if (Number(conversationForRequest) !==
+                    Number(currentConversationId)) {
+                    return;
+                }
+
+                const answer = String(data.answer || "");
+
+                state.answerElement = addMessage("", "ai");
+
+                await typeAnswer(state.answerElement, answer);
+
+                if (fileToSend && selectedFile === fileToSend) {
+                    clearSelectedFile();
+                }
+
+                currentRawMessages.push({
+                    message: answer,
+                    sender: "assistant"
+                });
+
+                await loadConversations();
+                return;
+            }
+
+            // دریافت پاسخ زنده SSE
+
+            if (!response.body) {
                 throw new Error(
-                    data.message ||
-                    data.error ||
-                    translations[languageForDisplay].chatError
+                    "مرورگر از دریافت پاسخ زنده پشتیبانی نمی‌کند."
                 );
             }
 
-            if (fileToSend && selectedFile === fileToSend) {
-                clearSelectedFile();
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder("utf-8");
+
+            let buffer = "";
+
+            while (true) {
+                const result = await reader.read();
+
+                if (result.done) {
+                    break;
+                }
+
+                buffer += decoder.decode(result.value, {
+                    stream: true
+                });
+
+                buffer = buffer.replace(/\r\n/g, "\n");
+
+                let separatorIndex;
+
+                while ((separatorIndex = buffer.indexOf("\n\n")) !== -1) {
+                    const eventText = buffer.substring(
+                        0,
+                        separatorIndex
+                    );
+
+                    buffer = buffer.substring(separatorIndex + 2);
+
+                    processSSEEvent(eventText, state);
+                }
+            }
+
+            buffer += decoder.decode();
+
+            if (buffer.trim()) {
+                processSSEEvent(buffer, state);
+            }
+
+            if (!state.finished) {
+                throw new Error(
+                    "پاسخ سرور به‌درستی پایان نیافت."
+                );
             }
 
             if (Number(conversationForRequest) !==
@@ -850,34 +1019,38 @@ function initChat() {
                 return;
             }
 
-            if (loading) {
-                loading.remove();
+            if (state.loading) {
+                state.loading.remove();
+                state.loading = null;
             }
 
-            // ایجاد محل نمایش پاسخ
+            if (fileToSend && selectedFile === fileToSend) {
+                clearSelectedFile();
+            }
 
-            const answerElement = addMessage("", "ai");
-
-            // تایپ تدریجی پاسخ
-
-            const answer = String(data.answer || "");
-
-            await typeAnswer(answerElement, answer);
-
-            currentRawMessages.push({
-                message: answer,
-                sender: "assistant"
-            });
+            if (state.answer) {
+                currentRawMessages.push({
+                    message: state.answer,
+                    sender: "assistant"
+                });
+            }
 
             await loadConversations();
 
         } catch (error) {
-            if (loading) {
-                loading.textContent =
+            if (state.loading) {
+                state.loading.textContent =
                     error.message ||
                     translations[languageForDisplay].chatError;
 
-                loading.classList.remove("thinking-message");
+                state.loading.classList.remove("thinking-message");
+
+            } else if (!state.answer) {
+                addMessage(
+                    error.message ||
+                    translations[languageForDisplay].chatError,
+                    "ai"
+                );
             }
 
             console.log("Chat error:", error);
@@ -924,7 +1097,7 @@ function initChat() {
     }
 
 
-    // باز و بسته کردن نوار کناری
+    // نوار کناری
 
     if (sidebarToggle && sidebar) {
         sidebarToggle.addEventListener("click", function(event) {
@@ -1036,7 +1209,8 @@ function initChat() {
 
         applyLanguage(selectedLanguage);
 
-        const pendingQuestion = sessionStorage.getItem("pendingQuestion");
+        const pendingQuestion =
+            sessionStorage.getItem("pendingQuestion");
 
         if (pendingQuestion) {
             if (messageInput) {
