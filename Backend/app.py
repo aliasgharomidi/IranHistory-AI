@@ -34,9 +34,14 @@ from bidi.algorithm import get_display
 from xml.sax.saxutils import escape
 
 
+# ==================================================
+# تنظیمات اولیه
+# ==================================================
+
 load_dotenv()
 
 app = Flask(__name__)
+
 app.secret_key = os.getenv("FLASK_SECRET_KEY")
 
 if not app.secret_key:
@@ -61,9 +66,7 @@ ALLOWED_EXTENSIONS = {
     "png", "jpg", "jpeg", "webp"
 }
 
-IMAGE_EXTENSIONS = {
-    "png", "jpg", "jpeg", "webp"
-}
+IMAGE_EXTENSIONS = {"png", "jpg", "jpeg", "webp"}
 
 ALLOWED_ORIGINS = [
     "https://iranhistory-ai-frontend.onrender.com",
@@ -94,6 +97,10 @@ def home():
     return "IranHistory AI is running!"
 
 
+# ==================================================
+# توابع کمکی
+# ==================================================
+
 def get_language_name(language):
     languages = {
         "fa": "فارسی معیار",
@@ -108,7 +115,6 @@ def is_new_content_request(question):
         return False
 
     text = question.lower()
-
     text = (
         text.replace("ي", "ی")
         .replace("ك", "ک")
@@ -216,26 +222,20 @@ Use clear language and organized explanations.
 
 درخواست تولید مقاله و فایل:
 اگر کاربر درخواست نوشتن مقاله، تحقیق، گزارش یا متن کامل کرد،
-حتی اگر هم‌زمان درخواست PDF یا Word داشت، مستقیماً محتوای کامل را تولید کن.
-
-قوانین:
-- درباره موضوع یا تعداد کلمات سؤال نپرس.
-- اگر جزئیات مشخص نشده بود، خودت انتخاب منطقی انجام بده.
-- مقاله عنوان، مقدمه، بخش‌های اصلی و نتیجه‌گیری داشته باشد.
-- مقاله کامل و مفصل باشد.
-- پاسخ چندخطی یا تأیید کوتاه به‌جای مقاله قابل قبول نیست.
-- درباره فرایند ساخت فایل توضیح نده.
-- فقط محتوای مقاله را تولید کن؛ ساخت فایل بر عهده سایت است.
-- اگر موضوع مقاله مشخص است، بدون سؤال اضافه درباره همان موضوع بنویس.
+مستقیماً محتوای کامل را تولید کن.
+اگر موضوع مشخص نشده بود، انتخاب منطقی انجام بده.
+مقاله عنوان، مقدمه، بخش‌های اصلی و نتیجه‌گیری داشته باشد.
+پاسخ کوتاه یا تأیید درخواست به‌جای مقاله قابل قبول نیست.
+فقط محتوای مقاله را تولید کن؛ ساخت فایل بر عهده سایت است.
 
 درخواست تبدیل پاسخ قبلی:
 اگر کاربر فقط درخواست تبدیل پاسخ قبلی به PDF یا Word را مطرح کرد،
 محتوای جدید تولید نکن و پاسخ را کوتاه نگه دار.
-پاسخ تأییدی خودت را به‌عنوان محتوای مقاله معرفی نکن.
 
 فایل و تصویر:
 اگر متن فایل ارسال شد، آن را در چارچوب تاریخ ایران بررسی کن.
-اگر تصویر قابل مشاهده نبود، صادقانه بگو تحلیل تصویر در این نسخه فعال نیست.
+اگر تصویر قابل مشاهده نبود، صادقانه بگو تحلیل تصویر
+در این نسخه فعال نیست.
 
 زبان پاسخ:
 """ + language_instruction
@@ -313,6 +313,10 @@ def get_user_conversation(cursor, conversation_id, user_id):
     return cursor.fetchone()
 
 
+# ==================================================
+# ثبت‌نام
+# ==================================================
+
 @app.route("/register", methods=["POST"])
 def register():
 
@@ -365,6 +369,10 @@ def register():
         db.close()
 
 
+# ==================================================
+# ورود
+# ==================================================
+
 @app.route("/login", methods=["POST"])
 def login():
 
@@ -413,6 +421,10 @@ def login():
     }), 401
 
 
+# ==================================================
+# خروج
+# ==================================================
+
 @app.route("/logout", methods=["POST"])
 def logout():
 
@@ -422,6 +434,10 @@ def logout():
         "message": "با موفقیت خارج شدید."
     })
 
+
+# ==================================================
+# پروفایل
+# ==================================================
 
 @app.route("/profile", methods=["GET"])
 def profile():
@@ -508,6 +524,10 @@ def update_profile():
         db.close()
 
 
+# ==================================================
+# تغییر رمز عبور
+# ==================================================
+
 @app.route("/change-password", methods=["PUT"])
 def change_password():
 
@@ -567,6 +587,10 @@ def change_password():
         db.close()
 
 
+# ==================================================
+# ساخت گفت‌وگوی جدید
+# ==================================================
+
 @app.route("/conversations", methods=["POST"])
 def create_conversation():
 
@@ -616,6 +640,10 @@ def create_conversation():
         db.close()
 
 
+# ==================================================
+# دریافت فهرست گفت‌وگوها
+# ==================================================
+
 @app.route("/conversations", methods=["GET"])
 def get_conversations():
 
@@ -649,6 +677,10 @@ def get_conversations():
         cursor.close()
         db.close()
 
+
+# ==================================================
+# دریافت پیام‌های یک گفت‌وگو
+# ==================================================
 
 @app.route("/messages/<int:conversation_id>", methods=["GET"])
 def get_messages(conversation_id):
@@ -694,6 +726,10 @@ def get_messages(conversation_id):
         cursor.close()
         db.close()
 
+
+# ==================================================
+# ذخیره دستی پیام
+# ==================================================
 
 @app.route("/messages", methods=["POST"])
 def save_message():
@@ -741,20 +777,31 @@ def save_message():
             (conversation_id, sender, message)
         )
 
+        message_id = cursor.lastrowid
         db.commit()
 
         return jsonify({
-            "message": "پیام ذخیره شد."
+            "message": "پیام ذخیره شد.",
+            "message_id": message_id
         })
+
+    except Exception:
+        db.rollback()
+        app.logger.exception("Saving message failed")
+
+        return jsonify({
+            "message": "ذخیره پیام انجام نشد."
+        }), 500
 
     finally:
         cursor.close()
         db.close()
 
 
-# --------------------------------------------------
-# CHAT - نسخه اصلاح‌شده برای ذخیره مطمئن پیام‌ها
-# --------------------------------------------------
+# ==================================================
+# CHAT
+# ذخیره پیام کاربر و پاسخ دستیار + ارسال SSE
+# ==================================================
 
 @app.route("/chat", methods=["POST"])
 def chat():
@@ -792,6 +839,7 @@ def chat():
     if language not in ["fa", "parsi", "en"]:
         language = "fa"
 
+    # خواندن فایل ارسالی
     file_text = ""
 
     if uploaded_file and uploaded_file.filename:
@@ -820,13 +868,14 @@ def chat():
 
         question += "\n\nمحتوای فایل:\n" + file_text
 
-    # مرحله اول: بررسی گفت‌وگو و دریافت تاریخچه
+    # ----------------------------------------------
+    # مرحله اول: ایجاد یا بررسی گفت‌وگو
+    # ----------------------------------------------
+
     db = connect_db()
     cursor = db.cursor(dictionary=True)
 
     try:
-
-        conversation = None
 
         if conversation_id:
 
@@ -860,6 +909,7 @@ def chat():
             )
 
             conversation_id = cursor.lastrowid
+
             db.commit()
 
             conversation = {
@@ -867,7 +917,7 @@ def chat():
                 "title": "گفت‌وگوی جدید"
             }
 
-        # تاریخچه قبل از ذخیره پیام جدید خوانده می‌شود
+        # دریافت تاریخچه قبلی
         cursor.execute(
             """
             SELECT sender, message
@@ -880,9 +930,7 @@ def chat():
 
         history = cursor.fetchall()
 
-        conversation_title = conversation["title"]
-
-        # پیام کاربر همین‌جا ذخیره می‌شود
+        # ذخیره پیام جدید کاربر
         cursor.execute(
             """
             INSERT INTO messages
@@ -894,8 +942,8 @@ def chat():
 
         user_message_id = cursor.lastrowid
 
-        # عنوان فقط برای اولین پیام تنظیم می‌شود
-        if conversation_title == "گفت‌وگوی جدید":
+        # تنظیم عنوان فقط برای اولین پیام
+        if conversation["title"] == "گفت‌وگوی جدید":
 
             title = question[:60].strip()
 
@@ -911,9 +959,10 @@ def chat():
                 (title, conversation_id, user_id)
             )
 
-        # ذخیره پیام کاربر و عنوان قبل از شروع تولید پاسخ
+        # ثبت قطعی پیام کاربر پیش از درخواست هوش مصنوعی
         db.commit()
 
+        # آماده‌سازی پیام‌های هوش مصنوعی
         messages_for_ai = [{
             "role": "system",
             "content": get_system_prompt(language)
@@ -937,7 +986,7 @@ def chat():
 """
             })
 
-        # تاریخچه قبلی به هوش مصنوعی داده می‌شود
+        # افزودن تاریخچه قبلی
         for item in history[-12:]:
 
             role = (
@@ -951,20 +1000,17 @@ def chat():
                 "content": item["message"][:5000]
             })
 
-        # پرسش جدید فقط یک بار به مدل داده می‌شود
+        # افزودن پرسش جدید فقط یک بار
         messages_for_ai.append({
             "role": "user",
             "content": question
         })
 
-    except Exception as error:
+    except Exception:
 
         db.rollback()
 
-        app.logger.exception(
-            "Preparing chat failed: %s",
-            error
-        )
+        app.logger.exception("Preparing chat failed")
 
         return jsonify({
             "message": "در آماده‌سازی گفت‌وگو مشکلی پیش آمد."
@@ -974,7 +1020,10 @@ def chat():
         cursor.close()
         db.close()
 
-    # مرحله دوم: تولید کامل پاسخ و ذخیره آن
+    # ----------------------------------------------
+    # مرحله دوم: تولید پاسخ و ذخیره آن
+    # ----------------------------------------------
+
     @stream_with_context
     def generate():
 
@@ -1017,12 +1066,13 @@ def chat():
                 if finish_reason == "length":
 
                     if continuation_number >= max_continuations:
+
                         yield sse_event({
                             "type": "error",
                             "message": (
-                                "مقاله بسیار طولانی بود و سرویس هوش مصنوعی "
-                                "پس از چند مرحله هنوز آن را کامل نکرد. "
-                                "لطفاً درخواست را به چند بخش تقسیم کن."
+                                "پاسخ بسیار طولانی بود و سرویس هوش مصنوعی "
+                                "نتوانست آن را کامل کند. لطفاً درخواست را "
+                                "به چند بخش تقسیم کن."
                             )
                         })
                         return
@@ -1051,13 +1101,17 @@ def chat():
             answer = "".join(answer_parts).strip()
 
             if not answer:
+
                 yield sse_event({
                     "type": "error",
                     "message": "پاسخی از سرویس هوش مصنوعی دریافت نشد."
                 })
                 return
 
-            # پاسخ قبل از ارسال به مرورگر در دیتابیس ذخیره می‌شود
+            # --------------------------------------
+            # ذخیره پاسخ دستیار در دیتابیس
+            # --------------------------------------
+
             save_db = connect_db()
             save_cursor = save_db.cursor()
 
@@ -1074,9 +1128,11 @@ def chat():
 
                 assistant_message_id = save_cursor.lastrowid
 
+                # ذخیره قطعی پاسخ پیش از ارسال رویداد done
                 save_db.commit()
 
             except Exception:
+
                 save_db.rollback()
                 raise
 
@@ -1084,7 +1140,10 @@ def chat():
                 save_cursor.close()
                 save_db.close()
 
-            # فقط پس از ذخیره موفق، پاسخ به مرورگر فرستاده می‌شود
+            # --------------------------------------
+            # ارسال بخش‌های پاسخ به مرورگر
+            # --------------------------------------
+
             chunk_size = 300
 
             for index in range(0, len(answer), chunk_size):
@@ -1096,6 +1155,10 @@ def chat():
                     "content": part
                 })
 
+            # --------------------------------------
+            # رویداد نهایی
+            # --------------------------------------
+
             yield sse_event({
                 "type": "done",
                 "conversation_id": conversation_id,
@@ -1104,11 +1167,10 @@ def chat():
                 "answer": answer
             })
 
-        except Exception as error:
+        except Exception:
 
             app.logger.exception(
-                "AI generation or saving failed: %s",
-                error
+                "AI generation or saving failed"
             )
 
             yield sse_event({
@@ -1130,9 +1192,9 @@ def chat():
     )
 
 
-# --------------------------------------------------
-# WORD EXPORT
-# --------------------------------------------------
+# ==================================================
+# تنظیمات Word
+# ==================================================
 
 def set_paragraph_rtl(paragraph):
 
@@ -1207,7 +1269,7 @@ def add_formatted_docx_line(document, line):
     paragraph.paragraph_format.space_after = Pt(8)
     paragraph.paragraph_format.line_spacing = 1.35
 
-    parts = re.split(r"(\*\*.*?\*\*)", clean_line)
+    parts = re.split(r"(\*\*.*?\*\*)", line)
 
     for part in parts:
 
@@ -1237,6 +1299,10 @@ def prepare_rtl(text):
 
     return get_display(reshaped)
 
+
+# ==================================================
+# خروجی PDF و Word
+# ==================================================
 
 @app.route("/export", methods=["POST"])
 def export_document():
@@ -1270,15 +1336,13 @@ def export_document():
         }), 400
 
     try:
-
         conversation_id = int(conversation_id)
         message_id = int(message_id)
 
         if conversation_id <= 0 or message_id <= 0:
-            raise ValueError("شناسه باید مثبت باشد.")
+            raise ValueError()
 
     except (ValueError, TypeError):
-
         return jsonify({
             "message": "شناسه گفت‌وگو یا پاسخ نامعتبر است."
         }), 400
@@ -1344,6 +1408,10 @@ def export_document():
 
     title = str(title).strip()[:150] or "گزارش تاریخ ایران"
 
+    # ----------------------------------------------
+    # Word
+    # ----------------------------------------------
+
     if file_format == "docx":
 
         document = Document()
@@ -1382,6 +1450,10 @@ def export_document():
                 "wordprocessingml.document"
             )
         )
+
+    # ----------------------------------------------
+    # PDF
+    # ----------------------------------------------
 
     output = io.BytesIO()
 
@@ -1573,6 +1645,10 @@ def export_document():
     )
 
 
+# ==================================================
+# ترجمه عنوان گفت‌وگوها
+# ==================================================
+
 @app.route("/translate-titles", methods=["POST"])
 def translate_titles():
 
@@ -1659,18 +1735,19 @@ def translate_titles():
             ]
         })
 
-    except Exception as error:
+    except Exception:
 
-        app.logger.exception(
-            "Title translation failed: %s",
-            error
-        )
+        app.logger.exception("Title translation failed")
 
         return jsonify({
             "message": "ترجمه عنوان‌ها انجام نشد.",
             "translations": clean_titles
         }), 200
 
+
+# ==================================================
+# اجرای برنامه
+# ==================================================
 
 if __name__ == "__main__":
 
