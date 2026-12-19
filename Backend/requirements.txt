@@ -10,3 +10,4 @@ openai
 reportlab
 arabic-reshaper
 python-bidi
+python-docx
