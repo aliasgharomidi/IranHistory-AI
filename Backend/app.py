@@ -1,3 +1,4 @@
+
 import os
 import json
 import io
@@ -841,6 +842,9 @@ def chat():
                     (conversation_id, "assistant", answer)
                 )
 
+                # شناسه دقیق پاسخ تازه‌تولیدشده
+                assistant_message_id = save_cursor.lastrowid
+
                 if conversation_title == "گفت‌وگوی جدید":
                     title = question[:60]
 
@@ -865,7 +869,8 @@ def chat():
 
             yield sse_event({
                 "type": "done",
-                "conversation_id": conversation_id
+                "conversation_id": conversation_id,
+                "message_id": assistant_message_id
             })
 
         except Exception as error:
@@ -983,6 +988,7 @@ def export_document():
     data = request.get_json(silent=True) or {}
 
     conversation_id = data.get("conversation_id")
+    message_id = data.get("message_id")
     file_format = str(data.get("format", "")).lower()
     language = data.get("language", "fa")
     title = data.get("title", "گزارش تاریخ ایران")
@@ -1004,6 +1010,14 @@ def export_document():
             "message": "شناسه گفت‌وگو نامعتبر است."
         }), 400
 
+    if message_id is not None:
+        try:
+            message_id = int(message_id)
+        except (ValueError, TypeError):
+            return jsonify({
+                "message": "شناسه پاسخ نامعتبر است."
+            }), 400
+
     if language not in ["fa", "parsi", "en"]:
         language = "fa"
 
@@ -1022,17 +1036,32 @@ def export_document():
                 "message": "گفت‌وگو پیدا نشد یا دسترسی ندارید."
             }), 404
 
-        cursor.execute(
-            """
-            SELECT message
-            FROM messages
-            WHERE conversation_id = %s
-              AND sender = 'assistant'
-            ORDER BY id DESC
-            LIMIT 1
-            """,
-            (conversation_id,)
-        )
+        # اگر شناسه پاسخ مشخص شده باشد، دقیقاً همان پاسخ انتخاب می‌شود.
+        if message_id is not None:
+            cursor.execute(
+                """
+                SELECT message
+                FROM messages
+                WHERE id = %s
+                  AND conversation_id = %s
+                  AND sender = 'assistant'
+                LIMIT 1
+                """,
+                (message_id, conversation_id)
+            )
+        else:
+            # برای درخواست خروجی از پاسخ قبلی
+            cursor.execute(
+                """
+                SELECT message
+                FROM messages
+                WHERE conversation_id = %s
+                  AND sender = 'assistant'
+                ORDER BY id DESC
+                LIMIT 1
+                """,
+                (conversation_id,)
+            )
 
         last_answer = cursor.fetchone()
 
