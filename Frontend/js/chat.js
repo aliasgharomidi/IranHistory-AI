@@ -373,6 +373,7 @@ function initChat() {
     }
 
 
+    // تشخیص درخواست ساخت PDF یا Word
     function detectExportRequest(text) {
 
         if (!text) return null;
@@ -384,8 +385,11 @@ function initChat() {
             .replace(/\s+/g, " ")
             .trim();
 
-        const hasPDF = /\bpdf\b|پی\s*دی\s*اف/i.test(normalized);
-        const hasWord = /\bword\b|\bdocx\b|ورد|وُرد/i.test(normalized);
+        const hasPDF =
+            /\bpdf\b|پی\s*دی\s*اف/i.test(normalized);
+
+        const hasWord =
+            /\bword\b|\bdocx\b|ورد|وُرد/i.test(normalized);
 
         if (!hasPDF && !hasWord) return null;
 
@@ -394,10 +398,19 @@ function initChat() {
         const hasContentType =
             /مقاله|گزارش|تحقیق|انشا|متن|essay|article|report/i.test(normalized);
 
-        const hasGenerationVerb =
-            /بنویس|بنویسید|بنویسم|آماده\s*کن|تهیه\s*کن|درست\s*کن|بساز|ایجاد\s*کن|تولید\s*کن|generate|write|prepare|create/i.test(normalized);
+        // نشانه‌هایی که می‌گویند کاربر به محتوای قبلی اشاره دارد
+        const hasReference =
+            /این\s+(پاسخ|مقاله|متن|گزارش|تحقیق)|همین\s+(پاسخ|مقاله|متن|گزارش|تحقیق)|مقاله\s+بالا|متن\s+بالا|پاسخ\s+بالا|گزارش\s+بالا|تحقیق\s+بالا|پاسخ\s+قبلی|مقاله\s+قبلی|متن\s+قبلی|جواب\s+قبلی|above|previous\s+(answer|article|text|report)/i.test(normalized);
 
-        const generateFirst = hasContentType && hasGenerationVerb;
+        // فعل‌هایی که واقعاً درخواست تولید محتوای تازه هستند
+        const hasGenerationVerb =
+            /بنویس|بنویسید|بنویسم|نگارش\s+کن|تألیف\s+کن|تالیف\s+کن|تولید\s+کن|ایجاد\s+کن|generate|write|compose|draft/i.test(normalized);
+
+        // فقط وقتی محتوا تازه تولید می‌شود که کاربر صریحاً نوشتن آن را خواسته باشد
+        const generateFirst =
+            hasContentType &&
+            hasGenerationVerb &&
+            !hasReference;
 
         const exportIntent =
             /کن|کنید|تبدیل|بساز|بسازید|تهیه|درست|خروجی|دانلود|ذخیره|دریافت|export|convert|make|download|save/i.test(normalized);
@@ -411,9 +424,15 @@ function initChat() {
     }
 
 
+    // ساخت فایل از پیام مشخص‌شده با شناسه دقیق
     async function exportLastAnswer(format, fromSend, messageId) {
 
-        if (!currentConversationId || !messageId) {
+        if (
+            !currentConversationId ||
+            messageId === null ||
+            messageId === undefined ||
+            String(messageId).trim() === ""
+        ) {
 
             addMessage(
                 translations[selectedLanguage].exportNoAnswer,
@@ -426,6 +445,8 @@ function initChat() {
         const matchingMessage = currentRawMessages.some(function(item) {
 
             return item.sender === "assistant" &&
+                item.id !== undefined &&
+                item.id !== null &&
                 String(item.id) === String(messageId) &&
                 String(item.message || "").trim();
 
@@ -1088,7 +1109,7 @@ function initChat() {
 
         if (!originalQuestion && !fileToSend) return;
 
-        // تشخیص درخواست PDF یا Word
+        // تشخیص درخواست خروجی
         const exportRequest = !fileToSend
             ? detectExportRequest(originalQuestion)
             : null;
@@ -1102,8 +1123,7 @@ function initChat() {
             exportAfterAnswer = exportRequest.format;
             exportUsesNewAnswer = exportRequest.generateFirst;
 
-            // اگر کاربر تولید مقاله جدید نخواسته،
-            // شناسه پاسخ قبلی را پیش از ارسال پیام ذخیره می‌کنیم.
+            // شناسه پاسخ قبلی را قبل از ارسال پیام جدید نگه می‌داریم
             if (!exportUsesNewAnswer) {
 
                 const previousAnswers = currentRawMessages.filter(function(item) {
@@ -1122,9 +1142,7 @@ function initChat() {
             }
         }
 
-        // نکته مهم:
-        // متن question تغییر نمی‌کند.
-        // تمام درخواست‌ها، حتی دستور PDF و Word، به AI ارسال می‌شوند.
+        // متن درخواست بدون هیچ تغییری برای AI ارسال می‌شود
         const question = originalQuestion;
 
         sendingMessage = true;
@@ -1191,6 +1209,7 @@ function initChat() {
 
         try {
 
+            // همه پیام‌ها، از جمله دستورهای PDF و Word، به /chat می‌روند
             const response = await fetch(API + "/chat", {
                 method: "POST",
                 credentials: "include",
@@ -1234,7 +1253,7 @@ function initChat() {
                 answerElement = addMessage(data.answer || "", "ai");
             }
 
-            // شناسه پاسخ جدید از رویداد done بک‌اند گرفته می‌شود.
+            // ذخیره شناسه دقیق پاسخ تازه
             currentRawMessages.push({
                 id: data.message_id || null,
                 message: data.answer,
@@ -1248,23 +1267,26 @@ function initChat() {
             renderConversation();
             await loadConversations();
 
-            // پس از دریافت پاسخ AI، فایل ساخته می‌شود.
+            // پس از دریافت پاسخ AI، فایل ساخته می‌شود
             if (exportAfterAnswer) {
 
                 let targetMessageId = null;
 
                 if (exportUsesNewAnswer) {
 
-                    // مقاله تازه تولید شده است.
+                    // درخواست تولید مقاله جدید: پاسخ همین نوبت
                     targetMessageId = data.message_id || null;
 
                 } else {
 
-                    // تبدیل پاسخ قبلی؛ نه پاسخ تأییدی AI.
+                    // درخواست تبدیل محتوای قبلی: شناسه پاسخ قبلی
                     targetMessageId = exportTargetMessageId;
                 }
 
-                if (targetMessageId) {
+                if (
+                    targetMessageId !== null &&
+                    targetMessageId !== undefined
+                ) {
 
                     await exportLastAnswer(
                         exportAfterAnswer,
@@ -1274,6 +1296,7 @@ function initChat() {
 
                 } else {
 
+                    // پاسخ تأییدی AI نباید به فایل تبدیل شود
                     addMessage(
                         translations[selectedLanguage].exportNoAnswer,
                         "ai"
