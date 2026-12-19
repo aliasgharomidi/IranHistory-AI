@@ -939,7 +939,7 @@ def chat():
 
         answer_parts = []
         max_continuations = 3
-        max_tokens_per_request = 4000
+        max_tokens_per_request = 30000
 
         try:
 
@@ -980,7 +980,6 @@ def chat():
 
                 current_text = "".join(current_part)
 
-                # اگر مدل به محدودیت خروجی رسیده باشد، ادامه می‌دهیم.
                 if finish_reason == "length":
 
                     if continuation_number >= max_continuations:
@@ -1014,7 +1013,6 @@ def chat():
 
                     continue
 
-                # پایان عادی پاسخ
                 break
 
             answer = "".join(answer_parts).strip()
