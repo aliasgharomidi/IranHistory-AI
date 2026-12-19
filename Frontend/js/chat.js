@@ -30,7 +30,7 @@ const translations = {
         history: "تاریخچه گفت‌وگوها",
         home: "بازگشت به صفحه اصلی",
         title: "دستیار هوشمند تاریخ ایران",
-        loading: "در حال بررسی پرسش و آماده‌سازی پاسخ...",
+        loading: "در حال بررسی پرسش و آماده‌سازی پاسخ",
         searching: "در حال بررسی پرسش شما...",
         createError: "ساخت گفت‌وگوی جدید انجام نشد.",
         chatError: "ارتباط با هوش مصنوعی برقرار نشد.",
@@ -56,7 +56,7 @@ const translations = {
         history: "پیشینه گفت‌وگوها",
         home: "بازگشت به خانه",
         title: "خردیار تاریخ ایران",
-        loading: "پرسش تو در دست بررسی است...",
+        loading: "پرسش تو در دست بررسی است",
         searching: "در حال بررسی پرسش...",
         createError: "ساخت گفت‌وگوی تازه انجام نشد.",
         chatError: "پیوند با هوش مصنوعی برقرار نشد.",
@@ -82,7 +82,7 @@ const translations = {
         history: "Chat history",
         home: "Back to home",
         title: "Iran History AI Assistant",
-        loading: "Analyzing your question and preparing an answer...",
+        loading: "Analyzing your question and preparing an answer",
         searching: "Reviewing your question...",
         createError: "Could not create a new conversation.",
         chatError: "Could not connect to AI.",
@@ -279,7 +279,7 @@ function initChat() {
     }
 
 
-    // نمایش انتظار
+    // نمایش سه‌نقطه هنگام فکر کردن
 
     function showThinking() {
         if (!messages) return null;
@@ -292,15 +292,36 @@ function initChat() {
 
         const dots = document.createElement("span");
         dots.className = "thinking-dots";
-        dots.textContent = "...";
+        dots.textContent = ".";
 
         container.appendChild(text);
         container.appendChild(dots);
+
+        let count = 1;
+
+        container.dotsTimer = setInterval(function() {
+            count = count >= 3 ? 1 : count + 1;
+            dots.textContent = ".".repeat(count);
+        }, 400);
 
         messages.appendChild(container);
         messages.scrollTop = messages.scrollHeight;
 
         return container;
+    }
+
+
+    // حذف وضعیت فکر کردن
+
+    function removeThinking(container) {
+        if (!container) return;
+
+        if (container.dotsTimer) {
+            clearInterval(container.dotsTimer);
+            container.dotsTimer = null;
+        }
+
+        container.remove();
     }
 
 
@@ -779,16 +800,17 @@ function initChat() {
 
                 if (!content) continue;
 
+                // به محض رسیدن پاسخ، سه‌نقطه حذف می‌شود
+                if (state.loading) {
+                    removeThinking(state.loading);
+                    state.loading = null;
+                }
+
                 state.answer += content;
 
                 if (state.answerElement) {
                     state.answerElement.textContent = state.answer;
                 } else {
-                    if (state.loading) {
-                        state.loading.remove();
-                        state.loading = null;
-                    }
-
                     state.answerElement = addMessage(
                         state.answer,
                         "ai"
@@ -933,10 +955,8 @@ function initChat() {
             if (contentType.includes("application/json")) {
                 const data = await response.json();
 
-                if (state.loading) {
-                    state.loading.remove();
-                    state.loading = null;
-                }
+                removeThinking(state.loading);
+                state.loading = null;
 
                 if (Number(conversationForRequest) !==
                     Number(currentConversationId)) {
@@ -1019,10 +1039,8 @@ function initChat() {
                 return;
             }
 
-            if (state.loading) {
-                state.loading.remove();
-                state.loading = null;
-            }
+            removeThinking(state.loading);
+            state.loading = null;
 
             if (fileToSend && selectedFile === fileToSend) {
                 clearSelectedFile();
@@ -1039,13 +1057,11 @@ function initChat() {
 
         } catch (error) {
             if (state.loading) {
-                state.loading.textContent =
-                    error.message ||
-                    translations[languageForDisplay].chatError;
+                removeThinking(state.loading);
+                state.loading = null;
+            }
 
-                state.loading.classList.remove("thinking-message");
-
-            } else if (!state.answer) {
+            if (!state.answer) {
                 addMessage(
                     error.message ||
                     translations[languageForDisplay].chatError,
