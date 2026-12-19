@@ -1,3 +1,4 @@
+
 import os
 import json
 import io
@@ -326,7 +327,23 @@ def get_user_conversation(cursor, conversation_id, user_id):
     return cursor.fetchone()
 
 
-def delete_generation_messages(user_id, conversation_id, user_message_id):
+def delete_generation_messages(
+    user_id,
+    conversation_id,
+    user_message_id,
+    delete_user=True
+):
+    """
+    پیام‌های دستیار مربوط به یک درخواست را پاک می‌کند.
+
+    delete_user=True:
+        برای Retry، پیام کاربر و پاسخ‌های بعد از آن پاک می‌شوند.
+
+    delete_user=False:
+        برای Stop یا خطای تولید، فقط پاسخ‌های دستیار پاک می‌شوند
+        و پیام کاربر باقی می‌ماند تا امکان Retry وجود داشته باشد.
+    """
+
     if not user_message_id:
         return
 
@@ -395,15 +412,16 @@ def delete_generation_messages(user_id, conversation_id, user_message_id):
                 (conversation_id, user_message_id)
             )
 
-        cursor.execute(
-            """
-            DELETE FROM messages
-            WHERE id = %s
-              AND conversation_id = %s
-              AND sender = 'user'
-            """,
-            (user_message_id, conversation_id)
-        )
+        if delete_user:
+            cursor.execute(
+                """
+                DELETE FROM messages
+                WHERE id = %s
+                  AND conversation_id = %s
+                  AND sender = 'user'
+                """,
+                (user_message_id, conversation_id)
+            )
 
         cursor.execute(
             """
@@ -432,7 +450,7 @@ def delete_generation_messages(user_id, conversation_id, user_message_id):
         if db:
             db.rollback()
 
-        app.logger.exception("Deleting cancelled generation failed")
+        app.logger.exception("Deleting generation messages failed")
 
     finally:
         if cursor:
@@ -903,13 +921,10 @@ def cancel_chat():
             }), 404
 
         job["cancelled"].set()
-        ai_stream = job.get("stream")
 
-    if ai_stream:
-        try:
-            ai_stream.close()
-        except Exception:
-            pass
+    # جریان شبکه را از این ترد نمی‌بندیم.
+    # ترد تولیدکننده پس از دریافت قطعه بعدی، لغو را تشخیص می‌دهد
+    # و در finally اتصال را خودش می‌بندد.
 
     return jsonify({
         "message": "درخواست توقف ثبت شد."
@@ -975,10 +990,13 @@ def retry_chat():
         cursor.close()
         db.close()
 
+    # در Retry، پیام قبلی و پاسخ‌های وابسته پاک می‌شوند.
+    # درخواست جدید در /chat پیام تازه‌ای با شناسه جدید می‌سازد.
     delete_generation_messages(
         session["user_id"],
         conversation_id,
-        user_message_id
+        user_message_id,
+        delete_user=True
     )
 
     return jsonify({
@@ -1198,7 +1216,8 @@ def chat():
             delete_generation_messages(
                 user_id,
                 conversation_id,
-                user_message_id
+                user_message_id,
+                delete_user=True
             )
 
             return jsonify({
@@ -1409,10 +1428,13 @@ def chat():
                 active_generations.pop(generation_id, None)
 
             if should_cleanup or not completed:
+                # نکته مهم: پیام کاربر حذف نمی‌شود.
+                # بنابراین شناسه آن برای درخواست Retry معتبر می‌ماند.
                 delete_generation_messages(
                     user_id,
                     conversation_id,
-                    user_message_id
+                    user_message_id,
+                    delete_user=False
                 )
 
     return Response(
