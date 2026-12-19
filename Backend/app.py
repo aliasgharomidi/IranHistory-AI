@@ -1,7 +1,9 @@
+
 import os
 import json
 import io
 import re
+import threading
 
 from flask import Flask, request, jsonify, session, Response, stream_with_context, send_file
 from flask_cors import CORS
@@ -51,6 +53,9 @@ client = OpenAI(
     api_key=os.getenv("GAPGPT_API_KEY"),
     base_url="https://api.gapgpt.app/v1"
 )
+
+active_generations = {}
+generation_lock = threading.Lock()
 
 ALLOWED_EXTENSIONS = {
     "txt", "pdf", "docx",
@@ -320,6 +325,122 @@ def get_user_conversation(cursor, conversation_id, user_id):
     )
 
     return cursor.fetchone()
+
+
+def delete_generation_messages(user_id, conversation_id, user_message_id):
+    if not user_message_id:
+        return
+
+    db = None
+    cursor = None
+
+    try:
+        db = connect_db()
+        cursor = db.cursor()
+
+        cursor.execute(
+            """
+            SELECT c.id
+            FROM conversations c
+            JOIN messages m ON m.conversation_id = c.id
+            WHERE c.id = %s
+              AND c.user_id = %s
+              AND m.id = %s
+              AND m.sender = 'user'
+            """,
+            (conversation_id, user_id, user_message_id)
+        )
+
+        if not cursor.fetchone():
+            return
+
+        cursor.execute(
+            """
+            SELECT id
+            FROM messages
+            WHERE conversation_id = %s
+              AND id > %s
+              AND sender = 'user'
+            ORDER BY id ASC
+            LIMIT 1
+            """,
+            (conversation_id, user_message_id)
+        )
+
+        next_user = cursor.fetchone()
+
+        if next_user:
+            cursor.execute(
+                """
+                DELETE FROM messages
+                WHERE conversation_id = %s
+                  AND id > %s
+                  AND id < %s
+                  AND sender = 'assistant'
+                """,
+                (
+                    conversation_id,
+                    user_message_id,
+                    next_user[0]
+                )
+            )
+
+        else:
+            cursor.execute(
+                """
+                DELETE FROM messages
+                WHERE conversation_id = %s
+                  AND id > %s
+                  AND sender = 'assistant'
+                """,
+                (conversation_id, user_message_id)
+            )
+
+        cursor.execute(
+            """
+            DELETE FROM messages
+            WHERE id = %s
+              AND conversation_id = %s
+              AND sender = 'user'
+            """,
+            (user_message_id, conversation_id)
+        )
+
+        cursor.execute(
+            """
+            SELECT COUNT(*)
+            FROM messages
+            WHERE conversation_id = %s
+            """,
+            (conversation_id,)
+        )
+
+        remaining_messages = cursor.fetchone()[0]
+
+        if remaining_messages == 0:
+            cursor.execute(
+                """
+                UPDATE conversations
+                SET title = %s
+                WHERE id = %s AND user_id = %s
+                """,
+                ("گفت‌وگوی جدید", conversation_id, user_id)
+            )
+
+        db.commit()
+
+    except Exception:
+        if db:
+            db.rollback()
+
+        app.logger.exception("Deleting cancelled generation failed")
+
+    finally:
+        if cursor:
+            cursor.close()
+
+        if db:
+            db.close()
 
 
 @app.route("/register", methods=["POST"])
@@ -759,6 +880,113 @@ def save_message():
         db.close()
 
 
+@app.route("/chat/cancel", methods=["POST"])
+def cancel_chat():
+    if "user_id" not in session:
+        return jsonify({
+            "message": "ابتدا وارد حساب شوید."
+        }), 401
+
+    data = request.get_json(silent=True) or {}
+    generation_id = str(data.get("generation_id", "")).strip()
+
+    if not generation_id:
+        return jsonify({
+            "message": "شناسه درخواست ارسال نشده است."
+        }), 400
+
+    with generation_lock:
+        job = active_generations.get(generation_id)
+
+        if not job or job["user_id"] != session["user_id"]:
+            return jsonify({
+                "message": "درخواست فعالی پیدا نشد."
+            }), 404
+
+        job["cancelled"].set()
+        ai_stream = job.get("stream")
+
+    if ai_stream:
+        try:
+            ai_stream.close()
+        except Exception:
+            pass
+
+    return jsonify({
+        "message": "درخواست توقف ثبت شد."
+    })
+
+
+@app.route("/chat/retry", methods=["POST"])
+def retry_chat():
+    if "user_id" not in session:
+        return jsonify({
+            "message": "ابتدا وارد حساب شوید."
+        }), 401
+
+    data = request.get_json(silent=True) or {}
+
+    conversation_id = data.get("conversation_id")
+    user_message_id = data.get("user_message_id")
+
+    try:
+        conversation_id = int(conversation_id)
+        user_message_id = int(user_message_id)
+
+        if conversation_id <= 0 or user_message_id <= 0:
+            raise ValueError()
+
+    except (ValueError, TypeError):
+        return jsonify({
+            "message": "شناسه پیام یا گفت‌وگو نامعتبر است."
+        }), 400
+
+    db = connect_db()
+    cursor = db.cursor()
+
+    try:
+        conversation = get_user_conversation(
+            cursor,
+            conversation_id,
+            session["user_id"]
+        )
+
+        if not conversation:
+            return jsonify({
+                "message": "گفت‌وگو پیدا نشد."
+            }), 404
+
+        cursor.execute(
+            """
+            SELECT id
+            FROM messages
+            WHERE id = %s
+              AND conversation_id = %s
+              AND sender = 'user'
+            """,
+            (user_message_id, conversation_id)
+        )
+
+        if not cursor.fetchone():
+            return jsonify({
+                "message": "پیام قبلی پیدا نشد."
+            }), 404
+
+    finally:
+        cursor.close()
+        db.close()
+
+    delete_generation_messages(
+        session["user_id"],
+        conversation_id,
+        user_message_id
+    )
+
+    return jsonify({
+        "message": "پیام قبلی برای اجرای مجدد پاک‌سازی شد."
+    })
+
+
 @app.route("/chat", methods=["POST"])
 def chat():
     if "user_id" not in session:
@@ -774,13 +1002,22 @@ def chat():
         question = str(data.get("question", "")).strip()
         conversation_id = data.get("conversation_id")
         language = data.get("language", "fa")
+        generation_id = str(data.get("generation_id", "")).strip()
         uploaded_file = None
 
     else:
         question = request.form.get("question", "").strip()
         conversation_id = request.form.get("conversation_id")
         language = request.form.get("language", "fa")
+        generation_id = str(
+            request.form.get("generation_id", "")
+        ).strip()
         uploaded_file = request.files.get("file")
+
+    if not generation_id:
+        return jsonify({
+            "message": "شناسه درخواست ارسال نشده است."
+        }), 400
 
     if not question and not (
         uploaded_file and uploaded_file.filename
@@ -906,7 +1143,6 @@ def chat():
                 "content": """
 این درخواست تولید محتوای تازه است.
 کاربر مقاله، تحقیق، گزارش یا متن کامل می‌خواهد.
-
 موضوع را از متن درخواست استخراج کن.
 سؤال تکمیلی نپرس.
 مقاله‌ای کامل با عنوان، مقدمه، تیترهای اصلی و نتیجه‌گیری بنویس.
@@ -948,14 +1184,54 @@ def chat():
         cursor.close()
         db.close()
 
+    cancelled = threading.Event()
+
+    job = {
+        "user_id": user_id,
+        "conversation_id": conversation_id,
+        "user_message_id": user_message_id,
+        "cancelled": cancelled,
+        "stream": None
+    }
+
+    with generation_lock:
+        if generation_id in active_generations:
+            delete_generation_messages(
+                user_id,
+                conversation_id,
+                user_message_id
+            )
+
+            return jsonify({
+                "message": "شناسه درخواست تکراری است."
+            }), 409
+
+        active_generations[generation_id] = job
+
     @stream_with_context
     def generate():
         answer_parts = []
-        max_continuations = 5
-        max_tokens_per_request = 8000
+        ai_stream = None
+        completed = False
+        should_cleanup = False
+        assistant_message_id = None
 
         try:
+            yield sse_event({
+                "type": "start",
+                "generation_id": generation_id,
+                "conversation_id": conversation_id,
+                "user_message_id": user_message_id
+            })
+
+            max_continuations = 5
+            max_tokens_per_request = 8000
+
             for continuation_number in range(max_continuations + 1):
+                if cancelled.is_set():
+                    should_cleanup = True
+                    break
+
                 current_part = []
                 finish_reason = None
 
@@ -967,7 +1243,17 @@ def chat():
                     stream=True
                 )
 
+                with generation_lock:
+                    current_job = active_generations.get(generation_id)
+
+                    if current_job:
+                        current_job["stream"] = ai_stream
+
                 for chunk in ai_stream:
+                    if cancelled.is_set():
+                        should_cleanup = True
+                        break
+
                     if not chunk.choices:
                         continue
 
@@ -978,13 +1264,24 @@ def chat():
                         current_part.append(content)
                         answer_parts.append(content)
 
+                        yield sse_event({
+                            "type": "chunk",
+                            "content": content
+                        })
+
                     if choice.finish_reason:
                         finish_reason = choice.finish_reason
+
+                if should_cleanup or cancelled.is_set():
+                    should_cleanup = True
+                    break
 
                 current_text = "".join(current_part)
 
                 if finish_reason == "length":
                     if continuation_number >= max_continuations:
+                        should_cleanup = True
+
                         yield sse_event({
                             "type": "error",
                             "message": (
@@ -993,7 +1290,7 @@ def chat():
                                 "به چند بخش تقسیم کن."
                             )
                         })
-                        return
+                        break
 
                     if not current_text.strip():
                         break
@@ -1016,15 +1313,32 @@ def chat():
 
                 break
 
+            if should_cleanup or cancelled.is_set():
+                should_cleanup = True
+
+                yield sse_event({
+                    "type": "cancelled",
+                    "generation_id": generation_id,
+                    "user_message_id": user_message_id
+                })
+
+                return
+
             answer = clean_ai_answer(
                 "".join(answer_parts).strip()
             )
 
             if not answer:
+                should_cleanup = True
+
                 yield sse_event({
                     "type": "error",
                     "message": "پاسخی از سرویس هوش مصنوعی دریافت نشد."
                 })
+                return
+
+            if cancelled.is_set():
+                should_cleanup = True
                 return
 
             save_db = connect_db()
@@ -1051,34 +1365,56 @@ def chat():
                 save_cursor.close()
                 save_db.close()
 
-            chunk_size = 300
+            if cancelled.is_set():
+                should_cleanup = True
+                return
 
-            for index in range(0, len(answer), chunk_size):
-                part = answer[index:index + chunk_size]
-
-                yield sse_event({
-                    "type": "chunk",
-                    "content": part
-                })
+            completed = True
 
             yield sse_event({
                 "type": "done",
+                "generation_id": generation_id,
                 "conversation_id": conversation_id,
                 "message_id": assistant_message_id,
                 "user_message_id": user_message_id,
                 "answer": answer
             })
 
+        except GeneratorExit:
+            should_cleanup = not completed
+            raise
+
         except Exception:
+            should_cleanup = True
             app.logger.exception("AI generation or saving failed")
 
-            yield sse_event({
-                "type": "error",
-                "message": (
-                    "در دریافت یا ذخیره پاسخ هوش مصنوعی "
-                    "مشکلی پیش آمد."
+            try:
+                yield sse_event({
+                    "type": "error",
+                    "message": (
+                        "در دریافت یا ذخیره پاسخ هوش مصنوعی "
+                        "مشکلی پیش آمد."
+                    )
+                })
+            except GeneratorExit:
+                raise
+
+        finally:
+            if ai_stream:
+                try:
+                    ai_stream.close()
+                except Exception:
+                    pass
+
+            with generation_lock:
+                active_generations.pop(generation_id, None)
+
+            if should_cleanup or not completed:
+                delete_generation_messages(
+                    user_id,
+                    conversation_id,
+                    user_message_id
                 )
-            })
 
     return Response(
         generate(),
