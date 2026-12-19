@@ -1,4 +1,3 @@
-
 const API = "https://iranhistory-ai.onrender.com";
 
 let currentConversationId = null;
@@ -12,6 +11,9 @@ let titleTranslationCache = {};
 let renderVersion = 0;
 let historyVersion = 0;
 
+// لینک فایل‌های ساخته‌شده در نشست فعلی
+let exportLinksByConversation = {};
+
 try {
     titleTranslationCache = JSON.parse(
         localStorage.getItem("titleTranslationCache") || "{}"
@@ -19,6 +21,7 @@ try {
 } catch (error) {
     titleTranslationCache = {};
 }
+
 
 const translations = {
     fa: {
@@ -151,6 +154,7 @@ function initChat() {
     const menuUsername = document.getElementById("menuUsername");
     const sidebarUsername = document.getElementById("sidebarUsername");
 
+
     const modalOverlay = document.createElement("div");
 
     modalOverlay.className = "modal-overlay";
@@ -225,6 +229,7 @@ function initChat() {
                 align-items: center;
                 justify-content: center;
                 margin-top: 10px;
+                margin-left: 5px;
                 padding: 9px 16px;
                 border-radius: 9px;
                 text-decoration: none;
@@ -369,7 +374,64 @@ function initChat() {
         }
 
         message.appendChild(indicator);
+
         return message;
+    }
+
+
+    // تشخیص پیام‌های تأییدی که نباید به فایل تبدیل شوند
+    function isAcknowledgementMessage(text) {
+
+        const value = String(text || "")
+            .replace(/\s+/g, " ")
+            .trim()
+            .toLowerCase();
+
+        if (!value) return true;
+
+        const patterns = [
+            /^حتماً[.!؟، ]*$/,
+            /^بله[.!؟، ]*$/,
+            /^انجام می.?دهم[.!؟، ]*$/,
+            /^فایل شما آماده است[.!؟، ]*$/,
+            /^مقاله را آماده می.?کنم[.!؟، ]*$/,
+            /^در حال آماده.?سازی فایل[.!؟، ]*$/,
+            /^your file is ready[.!? ]*$/,
+            /^sure[.!? ]*$/,
+            /^i will prepare it[.!? ]*$/
+        ];
+
+        return patterns.some(function(pattern) {
+            return pattern.test(value);
+        });
+    }
+
+
+    // انتخاب آخرین پاسخ واقعی و قابل تبدیل
+    function findPreviousExportTarget() {
+
+        for (
+            let i = currentRawMessages.length - 1;
+            i >= 0;
+            i--
+        ) {
+
+            const item = currentRawMessages[i];
+
+            if (item.sender !== "assistant") continue;
+            if (item.id === null || item.id === undefined) continue;
+            if (item.exportURL) continue;
+
+            const content = String(item.message || "").trim();
+
+            if (!content) continue;
+
+            if (isAcknowledgementMessage(content)) continue;
+
+            return item.id;
+        }
+
+        return null;
     }
 
 
@@ -398,15 +460,12 @@ function initChat() {
         const hasContentType =
             /مقاله|گزارش|تحقیق|انشا|متن|essay|article|report/i.test(normalized);
 
-        // نشانه‌هایی که می‌گویند کاربر به محتوای قبلی اشاره دارد
         const hasReference =
             /این\s+(پاسخ|مقاله|متن|گزارش|تحقیق)|همین\s+(پاسخ|مقاله|متن|گزارش|تحقیق)|مقاله\s+بالا|متن\s+بالا|پاسخ\s+بالا|گزارش\s+بالا|تحقیق\s+بالا|پاسخ\s+قبلی|مقاله\s+قبلی|متن\s+قبلی|جواب\s+قبلی|above|previous\s+(answer|article|text|report)/i.test(normalized);
 
-        // فعل‌هایی که واقعاً درخواست تولید محتوای تازه هستند
         const hasGenerationVerb =
             /بنویس|بنویسید|بنویسم|نگارش\s+کن|تألیف\s+کن|تالیف\s+کن|تولید\s+کن|ایجاد\s+کن|generate|write|compose|draft/i.test(normalized);
 
-        // فقط وقتی محتوا تازه تولید می‌شود که کاربر صریحاً نوشتن آن را خواسته باشد
         const generateFirst =
             hasContentType &&
             hasGenerationVerb &&
@@ -421,6 +480,47 @@ function initChat() {
             format: format,
             generateFirst: generateFirst
         };
+    }
+
+
+    // ساخت پیام و لینک خروجی در صفحه
+    function appendExportMessage(item) {
+
+        const message = document.createElement("div");
+
+        message.className = "message ai-message";
+        message.textContent = item.message;
+
+        const link = document.createElement("a");
+
+        link.href = item.exportURL;
+        link.download = item.fileName;
+        link.className = "export-download-link";
+
+        link.textContent = item.format === "pdf"
+            ? translations[selectedLanguage].downloadPDF
+            : translations[selectedLanguage].downloadWord;
+
+        message.appendChild(document.createElement("br"));
+        message.appendChild(link);
+
+        messages.appendChild(message);
+
+        return message;
+    }
+
+
+    function appendConversationItem(item) {
+
+        if (item.exportURL) {
+            appendExportMessage(item);
+            return;
+        }
+
+        addMessage(
+            item.message,
+            item.sender === "user" ? "user" : "ai"
+        );
     }
 
 
@@ -448,7 +548,8 @@ function initChat() {
                 item.id !== undefined &&
                 item.id !== null &&
                 String(item.id) === String(messageId) &&
-                String(item.message || "").trim();
+                String(item.message || "").trim() &&
+                !item.exportURL;
 
         });
 
@@ -519,36 +620,50 @@ function initChat() {
 
             const fileURL = URL.createObjectURL(blob);
 
-            if (loading) {
+            const fileName = format === "pdf"
+                ? "IranHistory-AI.pdf"
+                : "IranHistory-AI.docx";
 
-                loading.textContent =
-                    translations[language].exportSuccess;
+            // لینک خروجی به پیام‌های همین گفت‌وگو اضافه می‌شود
+            const exportMessage = {
+                id: null,
+                sender: "assistant",
+                message: translations[language].exportSuccess,
+                exportURL: fileURL,
+                fileName: fileName,
+                format: format
+            };
+
+            currentRawMessages.push(exportMessage);
+
+            if (!exportLinksByConversation[conversationForExport]) {
+                exportLinksByConversation[conversationForExport] = [];
+            }
+
+            exportLinksByConversation[conversationForExport].push(
+                exportMessage
+            );
+
+            if (loading && loading.isConnected) {
+
+                loading.textContent = exportMessage.message;
 
                 const link = document.createElement("a");
 
                 link.href = fileURL;
-
-                link.download = format === "pdf"
-                    ? "IranHistory-AI.pdf"
-                    : "IranHistory-AI.docx";
-
+                link.download = fileName;
                 link.className = "export-download-link";
 
                 link.textContent = format === "pdf"
                     ? translations[language].downloadPDF
                     : translations[language].downloadWord;
 
-                link.addEventListener("click", function() {
-
-                    setTimeout(function() {
-                        URL.revokeObjectURL(fileURL);
-                    }, 60000);
-
-                }, { once: true });
-
                 loading.appendChild(document.createElement("br"));
                 loading.appendChild(link);
             }
+
+            // عمداً URL را بعد از کلیک حذف نمی‌کنیم؛
+            // چون ممکن است کاربر دوباره بخواهد فایل را دانلود کند.
 
         } catch (error) {
 
@@ -585,11 +700,7 @@ function initChat() {
         }
 
         currentRawMessages.forEach(function(item) {
-
-            addMessage(
-                item.message,
-                item.sender === "user" ? "user" : "ai"
-            );
+            appendConversationItem(item);
         });
 
         messages.scrollTop = messages.scrollHeight;
@@ -646,7 +757,7 @@ function initChat() {
 
         document.body.classList.toggle("english", code === "en");
 
-        if (!currentRawMessages.length) showWelcome();
+        renderConversation();
 
         loadConversations();
     }
@@ -875,6 +986,14 @@ function initChat() {
                 };
             });
 
+            // لینک‌های خروجی همین گفت‌وگو را در نشست فعلی برمی‌گردانیم
+            const savedExports =
+                exportLinksByConversation[String(id)] || [];
+
+            savedExports.forEach(function(item) {
+                currentRawMessages.push(item);
+            });
+
             renderConversation();
             loadConversations();
 
@@ -1022,7 +1141,9 @@ function initChat() {
             } catch (error) {
 
                 answer += payloadText;
+
                 if (onChunk) onChunk(answer);
+
                 return;
             }
 
@@ -1045,11 +1166,13 @@ function initChat() {
             ) {
 
                 answer += payload.content;
+
                 if (onChunk) onChunk(answer);
 
             } else if (typeof payload.answer === "string") {
 
                 answer = payload.answer;
+
                 if (onChunk) onChunk(answer);
             }
         }
@@ -1109,7 +1232,6 @@ function initChat() {
 
         if (!originalQuestion && !fileToSend) return;
 
-        // تشخیص درخواست خروجی
         const exportRequest = !fileToSend
             ? detectExportRequest(originalQuestion)
             : null;
@@ -1123,26 +1245,12 @@ function initChat() {
             exportAfterAnswer = exportRequest.format;
             exportUsesNewAnswer = exportRequest.generateFirst;
 
-            // شناسه پاسخ قبلی را قبل از ارسال پیام جدید نگه می‌داریم
+            // شناسه مقاله قبلی را پیش از ارسال دستور تبدیل ذخیره می‌کنیم
             if (!exportUsesNewAnswer) {
-
-                const previousAnswers = currentRawMessages.filter(function(item) {
-
-                    return item.sender === "assistant" &&
-                        item.id !== undefined &&
-                        item.id !== null &&
-                        String(item.message || "").trim();
-                });
-
-                if (previousAnswers.length) {
-
-                    exportTargetMessageId =
-                        previousAnswers[previousAnswers.length - 1].id;
-                }
+                exportTargetMessageId = findPreviousExportTarget();
             }
         }
 
-        // متن درخواست بدون هیچ تغییری برای AI ارسال می‌شود
         const question = originalQuestion;
 
         sendingMessage = true;
@@ -1209,7 +1317,6 @@ function initChat() {
 
         try {
 
-            // همه پیام‌ها، از جمله دستورهای PDF و Word، به /chat می‌روند
             const response = await fetch(API + "/chat", {
                 method: "POST",
                 credentials: "include",
@@ -1249,13 +1356,18 @@ function initChat() {
 
             if (loading) loading.remove();
 
+            if (!data.message_id) {
+                throw new Error(
+                    "شناسه پاسخ از سرور دریافت نشد. لطفاً دوباره تلاش کن."
+                );
+            }
+
             if (!answerElement) {
                 answerElement = addMessage(data.answer || "", "ai");
             }
 
-            // ذخیره شناسه دقیق پاسخ تازه
             currentRawMessages.push({
-                id: data.message_id || null,
+                id: data.message_id,
                 message: data.answer,
                 sender: "assistant"
             });
@@ -1267,19 +1379,18 @@ function initChat() {
             renderConversation();
             await loadConversations();
 
-            // پس از دریافت پاسخ AI، فایل ساخته می‌شود
             if (exportAfterAnswer) {
 
                 let targetMessageId = null;
 
                 if (exportUsesNewAnswer) {
 
-                    // درخواست تولید مقاله جدید: پاسخ همین نوبت
-                    targetMessageId = data.message_id || null;
+                    // مقاله تازه: شناسه پاسخ همین نوبت
+                    targetMessageId = data.message_id;
 
                 } else {
 
-                    // درخواست تبدیل محتوای قبلی: شناسه پاسخ قبلی
+                    // تبدیل پاسخ قبلی: شناسه‌ای که پیش از ارسال ذخیره شد
                     targetMessageId = exportTargetMessageId;
                 }
 
@@ -1296,7 +1407,6 @@ function initChat() {
 
                 } else {
 
-                    // پاسخ تأییدی AI نباید به فایل تبدیل شود
                     addMessage(
                         translations[selectedLanguage].exportNoAnswer,
                         "ai"
