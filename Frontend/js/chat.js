@@ -46,7 +46,7 @@ const translations = {
         cancel: "انصراف",
         exportSuccess: "فایل شما آماده است:",
         exportError: "ساخت فایل انجام نشد.",
-        exportNoAnswer: "برای ساخت فایل، ابتدا باید در این گفت‌وگو پاسخی دریافت کنید.",
+        exportNoAnswer: "برای ساخت فایل، پاسخ موردنظر پیدا نشد.",
         downloadPDF: "دانلود PDF",
         downloadWord: "دانلود Word",
         preparingFile: "در حال آماده‌سازی فایل...",
@@ -78,7 +78,7 @@ const translations = {
         cancel: "بازگشت",
         exportSuccess: "پرونده شما آماده دریافت است:",
         exportError: "ساخت پرونده انجام نشد.",
-        exportNoAnswer: "برای ساخت پرونده، نخست باید در این گفت‌وگو پاسخی دریافت کنی.",
+        exportNoAnswer: "برای ساخت پرونده، پاسخ موردنظر پیدا نشد.",
         downloadPDF: "دریافت PDF",
         downloadWord: "دریافت Word",
         preparingFile: "پرونده در دست آماده‌شدن است...",
@@ -110,7 +110,7 @@ const translations = {
         cancel: "Cancel",
         exportSuccess: "Your file is ready:",
         exportError: "Could not create the file.",
-        exportNoAnswer: "Please get an answer in this conversation before exporting.",
+        exportNoAnswer: "The requested answer could not be found.",
         downloadPDF: "Download PDF",
         downloadWord: "Download Word",
         preparingFile: "Preparing your file...",
@@ -178,12 +178,9 @@ function initChat() {
 
     function addThinkingStyles() {
 
-        if (document.getElementById("thinkingAnimationStyles")) {
-            return;
-        }
+        if (document.getElementById("thinkingAnimationStyles")) return;
 
         const style = document.createElement("style");
-
         style.id = "thinkingAnimationStyles";
 
         style.textContent = `
@@ -217,7 +214,6 @@ function initChat() {
                     transform: translateY(0);
                     opacity: 0.35;
                 }
-
                 30% {
                     transform: translateY(-5px);
                     opacity: 1;
@@ -246,9 +242,7 @@ function initChat() {
 
     async function translateTitles(titles, language) {
 
-        if (language === "fa" || !titles.length) {
-            return titles;
-        }
+        if (language === "fa" || !titles.length) return titles;
 
         const result = new Array(titles.length);
         const missingTitles = [];
@@ -266,9 +260,7 @@ function initChat() {
             }
         });
 
-        if (!missingTitles.length) {
-            return result;
-        }
+        if (!missingTitles.length) return result;
 
         try {
 
@@ -284,9 +276,7 @@ function initChat() {
                 })
             });
 
-            if (!response.ok) {
-                throw new Error("Title translation failed");
-            }
+            if (!response.ok) throw new Error("Title translation failed");
 
             const data = await response.json();
 
@@ -306,7 +296,6 @@ function initChat() {
                 titleTranslationCache[
                     language + "|" + originalTitle
                 ] = translated;
-
             });
 
             localStorage.setItem(
@@ -319,7 +308,6 @@ function initChat() {
         } catch (error) {
 
             console.log("Title translation error:", error);
-
             return titles;
         }
     }
@@ -342,7 +330,6 @@ function initChat() {
 
         welcome.appendChild(heading);
         welcome.appendChild(description);
-
         messages.appendChild(welcome);
     }
 
@@ -358,9 +345,7 @@ function initChat() {
             : "message ai-message";
 
         message.textContent = text;
-
         messages.appendChild(message);
-
         messages.scrollTop = messages.scrollHeight;
 
         return message;
@@ -374,73 +359,20 @@ function initChat() {
         if (!message) return null;
 
         const indicator = document.createElement("span");
-
         indicator.className = "thinking-indicator";
 
         for (let i = 0; i < 3; i++) {
 
             const dot = document.createElement("span");
-
             dot.className = "thinking-dot";
-
             indicator.appendChild(dot);
         }
 
         message.appendChild(indicator);
-
         return message;
     }
 
 
-    function typeMessage(element, text) {
-
-        return new Promise(function(resolve) {
-
-            if (!element) {
-                resolve();
-                return;
-            }
-
-            const fullText = String(text || "");
-
-            let position = 0;
-
-            const step = 5;
-            const delay = 10;
-
-            function writePart() {
-
-                if (!element.isConnected) {
-                    resolve();
-                    return;
-                }
-
-                position += step;
-
-                element.textContent = fullText.slice(0, position);
-
-                if (messages) {
-                    messages.scrollTop = messages.scrollHeight;
-                }
-
-                if (position < fullText.length) {
-
-                    setTimeout(writePart, delay);
-
-                } else {
-
-                    element.textContent = fullText;
-                    resolve();
-
-                }
-            }
-
-            writePart();
-        });
-    }
-
-
-    // تشخیص درخواست ساخت فایل و تشخیص درخواست تولید محتوای جدید
     function detectExportRequest(text) {
 
         if (!text) return null;
@@ -455,9 +387,7 @@ function initChat() {
         const hasPDF = /\bpdf\b|پی\s*دی\s*اف/i.test(normalized);
         const hasWord = /\bword\b|\bdocx\b|ورد|وُرد/i.test(normalized);
 
-        if (!hasPDF && !hasWord) {
-            return null;
-        }
+        if (!hasPDF && !hasWord) return null;
 
         const format = hasPDF ? "pdf" : "docx";
 
@@ -467,56 +397,23 @@ function initChat() {
         const hasGenerationVerb =
             /بنویس|بنویسید|بنویسم|آماده\s*کن|تهیه\s*کن|درست\s*کن|بساز|ایجاد\s*کن|تولید\s*کن|generate|write|prepare|create/i.test(normalized);
 
-        const generationIntent =
-            hasContentType && hasGenerationVerb;
+        const generateFirst = hasContentType && hasGenerationVerb;
 
         const exportIntent =
             /کن|کنید|تبدیل|بساز|بسازید|تهیه|درست|خروجی|دانلود|ذخیره|دریافت|export|convert|make|download|save/i.test(normalized);
 
-        if (!exportIntent) {
-            return null;
-        }
+        if (!exportIntent) return null;
 
         return {
             format: format,
-            generateFirst: generationIntent
+            generateFirst: generateFirst
         };
     }
 
 
-    // حذف دستور خروجی گرفتن از متن درخواست تولید مقاله
-    // فعل اصلی تولید مقاله حفظ می‌شود.
-    function cleanGenerationRequest(text) {
-
-        let result = String(text || "").trim();
-
-        result = result.replace(
-            /\s*(?:و\s*)?(?:لطفاً\s*)?(?:فایل\s*)?(?:pdf|پی\s*دی\s*اف|word|docx|ورد|وُرد)\s*(?:رو|را)?\s*(?:کن|کنید|بساز|بسازید|تهیه\s*کن|درست\s*کن|آماده\s*کن|تبدیل\s*کن|دریافت\s*کن)?\s*$/i,
-            ""
-        );
-
-        result = result.replace(
-            /\s*(?:و\s*)?(?:به\s*)?(?:صورت|فرمت)\s*(?:pdf|پی\s*دی\s*اف|word|docx|ورد|وُرد)\s*$/i,
-            ""
-        );
-
-        result = result.replace(/\s+/g, " ").trim();
-
-        if (!result) {
-            result = "یک مقاله کامل و آموزنده درباره تاریخ ایران بنویس.";
-        }
-
-        return result +
-            "\n\nلطفاً متن کامل مقاله را در پاسخ بنویس، " +
-            "با عنوان و بخش‌بندی مناسب. پاسخ را فقط به معرفی کوتاه محدود نکن.";
-    }
-
-
-    // ساخت فایل از پاسخ مشخص‌شده
-    // fromSend برای زمانی است که این تابع از پایان ارسال پیام فراخوانی می‌شود.
     async function exportLastAnswer(format, fromSend, messageId) {
 
-        if (!currentConversationId) {
+        if (!currentConversationId || !messageId) {
 
             addMessage(
                 translations[selectedLanguage].exportNoAnswer,
@@ -526,14 +423,15 @@ function initChat() {
             return;
         }
 
-        const hasAssistantAnswer = currentRawMessages.some(function(item) {
+        const matchingMessage = currentRawMessages.some(function(item) {
 
             return item.sender === "assistant" &&
+                String(item.id) === String(messageId) &&
                 String(item.message || "").trim();
 
         });
 
-        if (!hasAssistantAnswer) {
+        if (!matchingMessage) {
 
             addMessage(
                 translations[selectedLanguage].exportNoAnswer,
@@ -543,19 +441,14 @@ function initChat() {
             return;
         }
 
-        // در خروجی مستقل، وضعیت ارسال را خود تابع کنترل می‌کند.
-        // در خروجی پس از تولید مقاله، sendMessage مسئول کنترل وضعیت است.
         if (!fromSend) {
 
             sendingMessage = true;
 
-            if (sendButton) {
-                sendButton.disabled = true;
-            }
+            if (sendButton) sendButton.disabled = true;
         }
 
         const language = selectedLanguage;
-
         const conversationForExport = currentConversationId;
 
         const loading = addMessage(
@@ -565,24 +458,18 @@ function initChat() {
 
         try {
 
-            const exportData = {
-                conversation_id: conversationForExport,
-                format: format,
-                language: language
-            };
-
-            // شناسه پاسخ تازه‌تولیدشده برای جلوگیری از خروجی گرفتن پاسخ قبلی
-            if (messageId !== undefined && messageId !== null) {
-                exportData.message_id = messageId;
-            }
-
             const response = await fetch(API + "/export", {
                 method: "POST",
                 credentials: "include",
                 headers: {
                     "Content-Type": "application/json"
                 },
-                body: JSON.stringify(exportData)
+                body: JSON.stringify({
+                    conversation_id: conversationForExport,
+                    message_id: messageId,
+                    format: format,
+                    language: language
+                })
             });
 
             if (!response.ok) {
@@ -605,18 +492,7 @@ function initChat() {
 
             const blob = await response.blob();
 
-            const expectedType = format === "pdf"
-                ? "application/pdf"
-                : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-
-            if (
-                !blob.size ||
-                (
-                    blob.type &&
-                    blob.type !== expectedType &&
-                    blob.type !== "application/octet-stream"
-                )
-            ) {
+            if (!blob.size) {
                 throw new Error(translations[language].exportError);
             }
 
@@ -669,13 +545,8 @@ function initChat() {
 
                 sendingMessage = false;
 
-                if (sendButton) {
-                    sendButton.disabled = false;
-                }
-
-                if (messageInput) {
-                    messageInput.focus();
-                }
+                if (sendButton) sendButton.disabled = false;
+                if (messageInput) messageInput.focus();
             }
         }
     }
@@ -698,7 +569,6 @@ function initChat() {
                 item.message,
                 item.sender === "user" ? "user" : "ai"
             );
-
         });
 
         messages.scrollTop = messages.scrollHeight;
@@ -707,12 +577,9 @@ function initChat() {
 
     function applyLanguage(code) {
 
-        if (!translations[code]) {
-            code = "fa";
-        }
+        if (!translations[code]) code = "fa";
 
         selectedLanguage = code;
-
         localStorage.setItem("siteLanguage", code);
 
         const t = translations[code];
@@ -724,7 +591,6 @@ function initChat() {
             if (t[key] !== undefined) {
                 element.textContent = t[key];
             }
-
         });
 
         document.querySelectorAll("[data-placeholder]").forEach(function(element) {
@@ -734,7 +600,6 @@ function initChat() {
             if (t[key] !== undefined) {
                 element.placeholder = t[key];
             }
-
         });
 
         if (selectedLanguageText) {
@@ -744,12 +609,9 @@ function initChat() {
                 parsi: "پارسی",
                 en: "English"
             }[code];
-
         }
 
-        if (fileButton) {
-            fileButton.title = t.fileTitle;
-        }
+        if (fileButton) fileButton.title = t.fileTitle;
 
         modalTitle.textContent = t.nameTitle;
         modalDescription.textContent = t.nameDescription;
@@ -763,9 +625,7 @@ function initChat() {
 
         document.body.classList.toggle("english", code === "en");
 
-        if (!currentRawMessages.length) {
-            showWelcome();
-        }
+        if (!currentRawMessages.length) showWelcome();
 
         loadConversations();
     }
@@ -774,15 +634,12 @@ function initChat() {
     function openNameModal() {
 
         conversationNameInput.value = "";
-
         modalOverlay.classList.add("show");
-
         conversationNameInput.focus();
     }
 
 
     function closeNameModal() {
-
         modalOverlay.classList.remove("show");
     }
 
@@ -792,9 +649,7 @@ function initChat() {
         languageButton.addEventListener("click", function(event) {
 
             event.stopPropagation();
-
             languageOptions.classList.toggle("show");
-
         });
 
         document.querySelectorAll(".language-option").forEach(function(option) {
@@ -802,11 +657,8 @@ function initChat() {
             option.addEventListener("click", function() {
 
                 applyLanguage(option.dataset.code);
-
                 languageOptions.classList.remove("show");
-
             });
-
         });
 
         document.addEventListener("click", function(event) {
@@ -817,7 +669,6 @@ function initChat() {
             ) {
                 languageOptions.classList.remove("show");
             }
-
         });
     }
 
@@ -825,7 +676,6 @@ function initChat() {
     async function loadConversations() {
 
         const thisHistory = ++historyVersion;
-
         const language = selectedLanguage;
 
         try {
@@ -834,9 +684,7 @@ function initChat() {
                 credentials: "include"
             });
 
-            if (!response.ok) {
-                throw new Error("History error");
-            }
+            if (!response.ok) throw new Error("History error");
 
             const data = await response.json();
 
@@ -845,22 +693,15 @@ function initChat() {
                 : (data.conversations || []);
 
             const originalTitles = conversations.map(function(conversation) {
-
                 return conversation.title || "گفت‌وگوی جدید";
-
             });
 
-            const titles = await translateTitles(
-                originalTitles,
-                language
-            );
+            const titles = await translateTitles(originalTitles, language);
 
             if (
                 thisHistory !== historyVersion ||
                 language !== selectedLanguage
-            ) {
-                return;
-            }
+            ) return;
 
             if (!historyList) return;
 
@@ -869,9 +710,7 @@ function initChat() {
             conversations.forEach(function(conversation, index) {
 
                 const item = document.createElement("div");
-
                 item.className = "history-item";
-
                 item.textContent = titles[index];
 
                 if (
@@ -882,19 +721,15 @@ function initChat() {
                 }
 
                 item.addEventListener("click", function() {
-
                     openConversation(conversation.id);
-
                 });
 
                 historyList.appendChild(item);
-
             });
 
         } catch (error) {
 
             console.log("History error:", error);
-
         }
     }
 
@@ -912,9 +747,7 @@ function initChat() {
             })
         });
 
-        if (!response.ok) {
-            throw new Error("Create error");
-        }
+        if (!response.ok) throw new Error("Create error");
 
         const data = await response.json();
 
@@ -926,15 +759,11 @@ function initChat() {
         }
 
         currentRawMessages = [];
-
         renderVersion++;
 
-        if (!keepSelectedFile) {
-            clearSelectedFile();
-        }
+        if (!keepSelectedFile) clearSelectedFile();
 
         showWelcome();
-
         await loadConversations();
 
         return currentConversationId;
@@ -952,95 +781,65 @@ function initChat() {
         try {
 
             await createConversation(customTitle, false);
-
             closeNameModal();
 
-            if (messageInput) {
-                messageInput.focus();
-            }
+            if (messageInput) messageInput.focus();
 
         } catch (error) {
 
             console.log("Create conversation error:", error);
-
             alert(translations[selectedLanguage].createError);
 
         } finally {
 
             confirmChatName.disabled = false;
-
         }
     }
 
 
-    confirmChatName.addEventListener(
-        "click",
-        confirmNewConversation
-    );
-
-    cancelChatName.addEventListener(
-        "click",
-        closeNameModal
-    );
+    confirmChatName.addEventListener("click", confirmNewConversation);
+    cancelChatName.addEventListener("click", closeNameModal);
 
     conversationNameInput.addEventListener("keydown", function(event) {
 
         if (event.key === "Enter") {
-
             event.preventDefault();
-
             confirmNewConversation();
-
         }
 
-        if (event.key === "Escape") {
-            closeNameModal();
-        }
-
+        if (event.key === "Escape") closeNameModal();
     });
 
     modalOverlay.addEventListener("click", function(event) {
 
-        if (event.target === modalOverlay) {
-            closeNameModal();
-        }
-
+        if (event.target === modalOverlay) closeNameModal();
     });
 
 
     async function openConversation(id) {
 
         currentConversationId = id;
-
         currentRawMessages = [];
 
         const thisRender = ++renderVersion;
 
-        if (messages) {
-            messages.innerHTML = "";
-        }
+        if (messages) messages.innerHTML = "";
 
         try {
 
             const response = await fetch(
                 API + "/messages/" + id,
-                {
-                    credentials: "include"
-                }
+                { credentials: "include" }
             );
 
-            if (!response.ok) {
-                throw new Error("Messages error");
-            }
+            if (!response.ok) throw new Error("Messages error");
 
             const data = await response.json();
 
             if (
                 Number(id) !== Number(currentConversationId) ||
                 thisRender !== renderVersion
-            ) {
-                return;
-            }
+            ) return;
 
             const messageList = Array.isArray(data)
                 ? data
@@ -1049,20 +848,18 @@ function initChat() {
             currentRawMessages = messageList.map(function(item) {
 
                 return {
+                    id: item.id,
                     message: item.message,
                     sender: item.sender
                 };
-
             });
 
             renderConversation();
-
             loadConversations();
 
         } catch (error) {
 
             console.log("Open conversation error:", error);
-
         }
     }
 
@@ -1071,32 +868,18 @@ function initChat() {
 
         selectedFile = null;
 
-        if (fileInput) {
-            fileInput.value = "";
-        }
-
-        if (fileName) {
-            fileName.textContent = "";
-        }
-
-        if (filePreview) {
-            filePreview.style.display = "none";
-        }
+        if (fileInput) fileInput.value = "";
+        if (fileName) fileName.textContent = "";
+        if (filePreview) filePreview.style.display = "none";
 
         if (imageURL) {
-
             URL.revokeObjectURL(imageURL);
-
             imageURL = null;
-
         }
 
         if (imagePreview) {
-
             imagePreview.src = "";
-
             imagePreview.style.display = "none";
-
         }
     }
 
@@ -1104,11 +887,8 @@ function initChat() {
     if (fileButton && fileInput) {
 
         fileButton.addEventListener("click", function() {
-
             fileInput.click();
-
         });
-
     }
 
 
@@ -1122,29 +902,18 @@ function initChat() {
             if (!file) return;
 
             if (imageURL) {
-
                 URL.revokeObjectURL(imageURL);
-
                 imageURL = null;
-
             }
 
             selectedFile = file;
 
-            if (fileName) {
-                fileName.textContent = file.name;
-            }
-
-            if (filePreview) {
-                filePreview.style.display = "flex";
-            }
+            if (fileName) fileName.textContent = file.name;
+            if (filePreview) filePreview.style.display = "flex";
 
             if (imagePreview) {
-
                 imagePreview.src = "";
-
                 imagePreview.style.display = "none";
-
             }
 
             if (
@@ -1153,25 +922,15 @@ function initChat() {
             ) {
 
                 imageURL = URL.createObjectURL(file);
-
                 imagePreview.src = imageURL;
-
                 imagePreview.style.display = "block";
-
             }
-
         });
-
     }
 
 
     if (removeFile) {
-
-        removeFile.addEventListener(
-            "click",
-            clearSelectedFile
-        );
-
+        removeFile.addEventListener("click", clearSelectedFile);
     }
 
 
@@ -1203,9 +962,7 @@ function initChat() {
 
             const data = await response.json();
 
-            if (data.answer && onChunk) {
-                onChunk(data.answer);
-            }
+            if (data.answer && onChunk) onChunk(data.answer);
 
             return data;
         }
@@ -1225,10 +982,9 @@ function initChat() {
 
             const lines = eventText.split(/\r?\n/);
 
-            const dataLines = lines
-                .filter(function(line) {
-                    return line.indexOf("data:") === 0;
-                });
+            const dataLines = lines.filter(function(line) {
+                return line.indexOf("data:") === 0;
+            });
 
             if (!dataLines.length) return;
 
@@ -1236,29 +992,21 @@ function initChat() {
                 return line.slice(5).trim();
             }).join("\n");
 
-            if (!payloadText || payloadText === "[DONE]") {
-                return;
-            }
+            if (!payloadText || payloadText === "[DONE]") return;
 
             let payload;
 
             try {
                 payload = JSON.parse(payloadText);
             } catch (error) {
+
                 answer += payloadText;
-
-                if (onChunk) {
-                    onChunk(answer);
-                }
-
+                if (onChunk) onChunk(answer);
                 return;
             }
 
-            if (!payload || typeof payload !== "object") {
-                return;
-            }
+            if (!payload || typeof payload !== "object") return;
 
-            // اطلاعات رویداد done از جمله message_id حفظ می‌شود.
             finalData = Object.assign(finalData, payload);
 
             if (payload.type === "error" || payload.error) {
@@ -1270,34 +1018,21 @@ function initChat() {
                 );
             }
 
-            if (payload.type === "chunk" && typeof payload.content === "string") {
-
-                answer += payload.content;
-
-                if (onChunk) {
-                    onChunk(answer);
-                }
-
-            } else if (typeof payload.answer === "string") {
-
-                answer = payload.answer;
-
-                if (onChunk) {
-                    onChunk(answer);
-                }
-
-            } else if (
-                payload.type !== "done" &&
+            if (
+                payload.type === "chunk" &&
                 typeof payload.content === "string"
             ) {
 
                 answer += payload.content;
+                if (onChunk) onChunk(answer);
 
-                if (onChunk) {
-                    onChunk(answer);
-                }
+            } else if (typeof payload.answer === "string") {
+
+                answer = payload.answer;
+                if (onChunk) onChunk(answer);
             }
         }
+
 
         while (true) {
 
@@ -1320,15 +1055,14 @@ function initChat() {
             events.forEach(processEvent);
         }
 
-        if (buffer.trim()) {
-            processEvent(buffer);
-        }
+        if (buffer.trim()) processEvent(buffer);
 
         if (!answer && typeof finalData.answer === "string") {
             answer = finalData.answer;
         }
 
         if (!answer) {
+
             throw new Error(
                 finalData.message ||
                 finalData.error ||
@@ -1354,62 +1088,63 @@ function initChat() {
 
         if (!originalQuestion && !fileToSend) return;
 
-        let question = originalQuestion;
+        // تشخیص درخواست PDF یا Word
+        const exportRequest = !fileToSend
+            ? detectExportRequest(originalQuestion)
+            : null;
 
         let exportAfterAnswer = null;
+        let exportTargetMessageId = null;
+        let exportUsesNewAnswer = false;
 
-        if (!fileToSend) {
+        if (exportRequest) {
 
-            const exportRequest = detectExportRequest(question);
+            exportAfterAnswer = exportRequest.format;
+            exportUsesNewAnswer = exportRequest.generateFirst;
 
-            if (exportRequest) {
+            // اگر کاربر تولید مقاله جدید نخواسته،
+            // شناسه پاسخ قبلی را پیش از ارسال پیام ذخیره می‌کنیم.
+            if (!exportUsesNewAnswer) {
 
-                if (exportRequest.generateFirst) {
+                const previousAnswers = currentRawMessages.filter(function(item) {
 
-                    // اول مقاله تولید می‌شود و بعد از همان پاسخ خروجی می‌گیریم.
-                    exportAfterAnswer = exportRequest.format;
+                    return item.sender === "assistant" &&
+                        item.id !== undefined &&
+                        item.id !== null &&
+                        String(item.message || "").trim();
+                });
 
-                    question = cleanGenerationRequest(question);
+                if (previousAnswers.length) {
 
-                } else {
-
-                    // فقط خروجی پاسخ قبلی؛ درخواست به AI ارسال نمی‌شود.
-                    if (messageInput) {
-                        messageInput.value = "";
-                    }
-
-                    await exportLastAnswer(exportRequest.format, false, null);
-
-                    return;
+                    exportTargetMessageId =
+                        previousAnswers[previousAnswers.length - 1].id;
                 }
             }
         }
 
+        // نکته مهم:
+        // متن question تغییر نمی‌کند.
+        // تمام درخواست‌ها، حتی دستور PDF و Word، به AI ارسال می‌شوند.
+        const question = originalQuestion;
+
         sendingMessage = true;
 
-        if (sendButton) {
-            sendButton.disabled = true;
-        }
+        if (sendButton) sendButton.disabled = true;
 
         try {
 
             if (!currentConversationId) {
-
                 await createConversation("", true);
-
             }
 
         } catch (error) {
 
             console.log(error);
-
             alert(translations[selectedLanguage].createError);
 
             sendingMessage = false;
 
-            if (sendButton) {
-                sendButton.disabled = false;
-            }
+            if (sendButton) sendButton.disabled = false;
 
             return;
         }
@@ -1420,16 +1155,8 @@ function initChat() {
         const formData = new FormData();
 
         formData.append("question", question);
-
-        formData.append(
-            "conversation_id",
-            conversationForRequest
-        );
-
-        formData.append(
-            "language",
-            languageForDisplay
-        );
+        formData.append("conversation_id", conversationForRequest);
+        formData.append("language", languageForDisplay);
 
         if (fileToSend) {
             formData.append("file", fileToSend);
@@ -1444,17 +1171,15 @@ function initChat() {
             fileToSend.name
             : originalQuestion;
 
-        if (messageInput) {
-            messageInput.value = "";
-        }
+        if (messageInput) messageInput.value = "";
 
         if (displayedMessage) {
 
             currentRawMessages.push({
+                id: null,
                 message: displayedMessage,
                 sender: "user"
             });
-
         }
 
         renderConversation();
@@ -1503,15 +1228,15 @@ function initChat() {
                 return;
             }
 
-            if (loading) {
-                loading.remove();
-            }
+            if (loading) loading.remove();
 
             if (!answerElement) {
                 answerElement = addMessage(data.answer || "", "ai");
             }
 
+            // شناسه پاسخ جدید از رویداد done بک‌اند گرفته می‌شود.
             currentRawMessages.push({
+                id: data.message_id || null,
                 message: data.answer,
                 sender: "assistant"
             });
@@ -1521,18 +1246,39 @@ function initChat() {
             }
 
             renderConversation();
-
             await loadConversations();
 
+            // پس از دریافت پاسخ AI، فایل ساخته می‌شود.
             if (exportAfterAnswer) {
 
-                // message_id پاسخ جدید به بک‌اند ارسال می‌شود.
-                await exportLastAnswer(
-                    exportAfterAnswer,
-                    true,
-                    data.message_id || null
-                );
+                let targetMessageId = null;
 
+                if (exportUsesNewAnswer) {
+
+                    // مقاله تازه تولید شده است.
+                    targetMessageId = data.message_id || null;
+
+                } else {
+
+                    // تبدیل پاسخ قبلی؛ نه پاسخ تأییدی AI.
+                    targetMessageId = exportTargetMessageId;
+                }
+
+                if (targetMessageId) {
+
+                    await exportLastAnswer(
+                        exportAfterAnswer,
+                        true,
+                        targetMessageId
+                    );
+
+                } else {
+
+                    addMessage(
+                        translations[selectedLanguage].exportNoAnswer,
+                        "ai"
+                    );
+                }
             }
 
         } catch (error) {
@@ -1556,7 +1302,6 @@ function initChat() {
                     translations[selectedLanguage].chatError,
                     "ai"
                 );
-
             }
 
             console.log("Chat error:", error);
@@ -1565,25 +1310,14 @@ function initChat() {
 
             sendingMessage = false;
 
-            if (sendButton) {
-                sendButton.disabled = false;
-            }
-
-            if (messageInput) {
-                messageInput.focus();
-            }
-
+            if (sendButton) sendButton.disabled = false;
+            if (messageInput) messageInput.focus();
         }
     }
 
 
     if (sendButton) {
-
-        sendButton.addEventListener(
-            "click",
-            sendMessage
-        );
-
+        sendButton.addEventListener("click", sendMessage);
     }
 
 
@@ -1597,13 +1331,9 @@ function initChat() {
             ) {
 
                 event.preventDefault();
-
                 sendMessage();
-
             }
-
         });
-
     }
 
 
@@ -1611,12 +1341,8 @@ function initChat() {
 
         newChatButton.addEventListener("click", function() {
 
-            if (!sendingMessage) {
-                openNameModal();
-            }
-
+            if (!sendingMessage) openNameModal();
         });
-
     }
 
 
@@ -1625,9 +1351,7 @@ function initChat() {
         sidebarToggle.addEventListener("click", function(event) {
 
             event.stopPropagation();
-
             sidebar.classList.toggle("hidden");
-
         });
 
         document.addEventListener("click", function(event) {
@@ -1642,13 +1366,9 @@ function initChat() {
                     clickedOutside &&
                     !sidebar.classList.contains("hidden")
                 ) {
-
                     sidebar.classList.add("hidden");
-
                 }
-
             }
-
         });
 
         document.addEventListener("keydown", function(event) {
@@ -1657,13 +1377,9 @@ function initChat() {
                 event.key === "Escape" &&
                 window.innerWidth <= 1024
             ) {
-
                 sidebar.classList.add("hidden");
-
             }
-
         });
-
     }
 
 
@@ -1672,11 +1388,8 @@ function initChat() {
         accountButton.addEventListener("click", function(event) {
 
             event.stopPropagation();
-
             accountMenu.classList.toggle("show");
-
         });
-
     }
 
 
@@ -1687,11 +1400,8 @@ function initChat() {
             accountMenu &&
             !userAccount.contains(event.target)
         ) {
-
             accountMenu.classList.remove("show");
-
         }
-
     });
 
 
@@ -1709,25 +1419,19 @@ function initChat() {
                 if (response.ok) {
 
                     sessionStorage.removeItem("pendingQuestion");
-
                     window.location.href = "./index.html";
 
                 } else {
 
                     alert(translations[selectedLanguage].logout);
-
                 }
-
             })
 
             .catch(function() {
 
                 alert(translations[selectedLanguage].serverError);
-
             });
-
         });
-
     }
 
 
@@ -1741,13 +1445,10 @@ function initChat() {
         if (!response.ok) {
 
             window.location.replace("./login.html");
-
             return null;
-
         }
 
         return response.json();
-
     })
 
     .then(function(user) {
@@ -1755,28 +1456,16 @@ function initChat() {
         if (!user) return;
 
         const fullname = user.fullname || "";
-
         const username = user.username || "کاربر";
 
         const initial = fullname.trim()
             ? fullname.trim().charAt(0)
             : username.trim().charAt(0);
 
-        if (avatarInitial) {
-            avatarInitial.textContent = initial || "؟";
-        }
-
-        if (menuAvatarInitial) {
-            menuAvatarInitial.textContent = initial || "؟";
-        }
-
-        if (menuUsername) {
-            menuUsername.textContent = username;
-        }
-
-        if (sidebarUsername) {
-            sidebarUsername.textContent = username;
-        }
+        if (avatarInitial) avatarInitial.textContent = initial || "؟";
+        if (menuAvatarInitial) menuAvatarInitial.textContent = initial || "؟";
+        if (menuUsername) menuUsername.textContent = username;
+        if (sidebarUsername) sidebarUsername.textContent = username;
 
         applyLanguage(selectedLanguage);
 
@@ -1789,35 +1478,26 @@ function initChat() {
             }
 
             sessionStorage.removeItem("pendingQuestion");
-
             sendMessage();
 
         } else {
 
             showWelcome();
-
         }
-
     })
 
     .catch(function(error) {
 
         console.log("Profile error:", error);
-
     });
-
 }
 
 
 if (document.readyState === "loading") {
 
-    document.addEventListener(
-        "DOMContentLoaded",
-        initChat
-    );
+    document.addEventListener("DOMContentLoaded", initChat);
 
 } else {
 
     initChat();
-
 }
