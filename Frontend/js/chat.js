@@ -1,3 +1,4 @@
+
 const API = "https://iranhistory-ai.onrender.com";
 const TYPING_SPEED = 100;
 const DB_NAME = "IranHistoryAI";
@@ -23,9 +24,7 @@ let retryRequestsByConversation = {};
 let isRestoringFile = false;
 
 try {
-    titleTranslationCache = JSON.parse(
-        localStorage.getItem("titleTranslationCache") || "{}"
-    );
+    titleTranslationCache = JSON.parse(localStorage.getItem("titleTranslationCache") || "{}");
 } catch (error) {
     titleTranslationCache = {};
 }
@@ -274,9 +273,11 @@ function initChat() {
     scrollDownButton.style.setProperty("z-index", "99999", "important");
 
     function positionScrollButton() {
+        scrollDownButton.style.setProperty("position", "fixed", "important");
         scrollDownButton.style.setProperty("left", "50vw", "important");
         scrollDownButton.style.setProperty("right", "auto", "important");
         scrollDownButton.style.setProperty("transform", "translateX(-50%)", "important");
+        scrollDownButton.style.setProperty("z-index", "99999", "important");
     }
 
     window.addEventListener("resize", positionScrollButton);
@@ -561,10 +562,7 @@ function initChat() {
                 titleTranslationCache[language + "|" + originalTitle] = translated;
             });
 
-            localStorage.setItem(
-                "titleTranslationCache",
-                JSON.stringify(titleTranslationCache)
-            );
+            localStorage.setItem("titleTranslationCache", JSON.stringify(titleTranslationCache));
 
             return result;
         } catch (error) {
@@ -653,16 +651,12 @@ function initChat() {
     }
 
     async function retryPreviousRequest(requestData) {
-        if (!requestData || !requestData.userMessageId) {
-            return;
-        }
+        if (!requestData || !requestData.userMessageId) return;
 
         const response = await fetch(API + "/chat/retry", {
             method: "POST",
             credentials: "include",
-            headers: {
-                "Content-Type": "application/json"
-            },
+            headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 conversation_id: requestData.conversationId,
                 user_message_id: requestData.userMessageId
@@ -677,9 +671,7 @@ function initChat() {
             data = await response.json();
         } catch (error) {}
 
-        const errorText = String(
-            data.message || data.error || ""
-        ).toLowerCase();
+        const errorText = String(data.message || data.error || "").toLowerCase();
 
         const missingMessage =
             response.status === 404 &&
@@ -701,7 +693,6 @@ function initChat() {
 
     function addRetryButton(container, requestData) {
         if (!container || !requestData) return;
-
         if (container.querySelector(".chat-retry-button")) return;
 
         const retryButton = document.createElement("button");
@@ -793,14 +784,11 @@ function initChat() {
     async function findPreviousExportTarget(conversationId) {
         if (!conversationId) return null;
 
-        const response = await fetch(
-            API + "/messages/" + conversationId,
-            {
-                method: "GET",
-                credentials: "include",
-                cache: "no-store"
-            }
-        );
+        const response = await fetch(API + "/messages/" + conversationId, {
+            method: "GET",
+            credentials: "include",
+            cache: "no-store"
+        });
 
         if (!response.ok) {
             throw new Error("دریافت تاریخچه برای ساخت فایل ناموفق بود.");
@@ -856,9 +844,12 @@ function initChat() {
         const hasGenerationVerb =
             /بنویس|بنویسید|بنویسم|نگارش|تألیف|تالیف|تولید|ایجاد|آماده|تهیه|بساز|برام|برایم|می\s*خوام|می\s*خواهم|میخوام|میخواهم|write|generate|compose|draft|prepare|create/i.test(normalized);
 
+        const hasTopic =
+            /درباره|در مورد|راجع به|پیرامون|موضوع|about|regarding/i.test(normalized);
+
         const generateFirst = hasContentType &&
-            hasGenerationVerb &&
-            !hasReference;
+            !hasReference &&
+            (hasGenerationVerb || hasTopic);
 
         const exportIntent =
             /کن|کنید|تبدیل|بساز|بسازید|تهیه|درست|خروجی|دانلود|ذخیره|دریافت|می\s*خوام|می\s*خواهم|میخوام|میخواهم|export|convert|make|download|save/i.test(normalized) ||
@@ -890,7 +881,6 @@ function initChat() {
         message.appendChild(document.createElement("br"));
         message.appendChild(link);
         messages.appendChild(message);
-
         return message;
     }
 
@@ -1044,14 +1034,6 @@ function initChat() {
             messageInput.value = "";
         }
 
-        let targetMessageId = null;
-
-        try {
-            targetMessageId = await findPreviousExportTarget(conversationId);
-        } catch (error) {
-            console.log("Find export target error:", error);
-        }
-
         try {
             const saveResponse = await fetch(API + "/messages", {
                 method: "POST",
@@ -1066,48 +1048,58 @@ function initChat() {
                 })
             });
 
-            if (saveResponse.ok) {
-                const savedData = await saveResponse.json();
+            let savedData = {};
 
-                userMessage.id =
-                    savedData.message_id ||
-                    savedData.id ||
-                    null;
-            } else {
-                let errorData = {};
+            try {
+                savedData = await saveResponse.json();
+            } catch (error) {}
 
-                try {
-                    errorData = await saveResponse.json();
-                } catch (error) {}
-
-                console.log(
-                    "Saving export command failed:",
-                    errorData.message || errorData.error || saveResponse.status
+            if (!saveResponse.ok) {
+                throw new Error(
+                    savedData.message ||
+                    savedData.error ||
+                    translations[selectedLanguage].serverError
                 );
             }
-        } catch (error) {
-            console.log("Saving export command error:", error);
-        }
 
-        if (Number(conversationId) !== Number(currentConversationId)) {
-            return;
-        }
+            userMessage.id = savedData.message_id || savedData.id || null;
 
-        if (!targetMessageId) {
-            addMessage(
-                translations[selectedLanguage].exportNoAnswer,
-                "ai"
+            if (!userMessage.id) {
+                throw new Error("پیام شما در سرور ذخیره نشد. لطفاً دوباره تلاش کنید.");
+            }
+
+            if (Number(conversationId) !== Number(currentConversationId)) {
+                return;
+            }
+
+            const targetMessageId = await findPreviousExportTarget(conversationId);
+
+            if (Number(conversationId) !== Number(currentConversationId)) {
+                return;
+            }
+
+            if (!targetMessageId) {
+                addMessage(translations[selectedLanguage].exportNoAnswer, "ai");
+                return;
+            }
+
+            await exportLastAnswer(
+                exportRequest.format,
+                true,
+                targetMessageId
             );
-            return;
+
+            loadConversations();
+        } catch (error) {
+            console.log("Export command error:", error);
+
+            if (Number(conversationId) === Number(currentConversationId)) {
+                addMessage(
+                    error.message || translations[selectedLanguage].exportError,
+                    "ai"
+                );
+            }
         }
-
-        await exportLastAnswer(
-            exportRequest.format,
-            true,
-            targetMessageId
-        );
-
-        loadConversations();
     }
 
     function renderConversation() {
@@ -1212,6 +1204,10 @@ function initChat() {
         request.stopped = true;
         activeRequest = null;
 
+        if (request.controller) {
+            request.controller.abort();
+        }
+
         const isCurrentConversation =
             Number(request.conversationId) === Number(currentConversationId);
 
@@ -1235,10 +1231,7 @@ function initChat() {
 
                 request.answerElement.dataset.copyable = "true";
 
-                addRetryButton(
-                    request.answerElement,
-                    request.retryData
-                );
+                addRetryButton(request.answerElement, request.retryData);
             } else {
                 const stoppedMessage = addMessage(
                     request.latestAnswer || translations[selectedLanguage].stopped,
@@ -1252,27 +1245,17 @@ function initChat() {
 
         updateSendButton();
 
-        let cancelPromise = null;
-
         if (request.generationId) {
-            cancelPromise = fetch(API + "/chat/cancel", {
+            fetch(API + "/chat/cancel", {
                 method: "POST",
                 credentials: "include",
-                headers: {
-                    "Content-Type": "application/json"
-                },
+                headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     generation_id: request.generationId
                 })
             }).catch(error => {
                 console.log("Cancel request error:", error);
             });
-        }
-
-        request.controller.abort();
-
-        if (cancelPromise) {
-            cancelPromise.catch(() => {});
         }
     }
 
@@ -1605,7 +1588,6 @@ function initChat() {
             } catch (error) {}
 
             checkAborted();
-
             throw new Error(errorMessage);
         }
 
@@ -1663,7 +1645,6 @@ function initChat() {
                 checkAborted();
 
                 if (onChunk) onChunk(answer);
-
                 return;
             }
 
@@ -1758,7 +1739,6 @@ function initChat() {
         }
 
         finalData.answer = answer;
-
         return finalData;
     }
 
@@ -2066,12 +2046,7 @@ function initChat() {
                         request.retryData
                     );
                 } else {
-                    const errorElement = addMessage(
-                        errorMessage,
-                        "ai",
-                        false
-                    );
-
+                    const errorElement = addMessage(errorMessage, "ai", false);
                     addRetryButton(errorElement, request.retryData);
                 }
             }
@@ -2149,7 +2124,6 @@ function initChat() {
         sidebarToggle.addEventListener("click", event => {
             event.stopPropagation();
             sidebar.classList.toggle("hidden");
-
             positionScrollButton();
         });
 
