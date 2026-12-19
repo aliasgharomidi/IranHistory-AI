@@ -11,6 +11,7 @@ let currentRawMessages = [];
 let titleTranslationCache = {};
 let renderVersion = 0;
 let historyVersion = 0;
+let typingTimer = null;
 
 try {
     titleTranslationCache = JSON.parse(
@@ -29,7 +30,8 @@ const translations = {
         history: "تاریخچه گفت‌وگوها",
         home: "بازگشت به صفحه اصلی",
         title: "دستیار هوشمند تاریخ ایران",
-        loading: "در حال دریافت پاسخ...",
+        loading: "در حال بررسی پرسش و آماده‌سازی پاسخ...",
+        searching: "در حال بررسی پرسش شما...",
         createError: "ساخت گفت‌وگوی جدید انجام نشد.",
         chatError: "ارتباط با هوش مصنوعی برقرار نشد.",
         fileTitle: "انتخاب فایل",
@@ -54,7 +56,8 @@ const translations = {
         history: "پیشینه گفت‌وگوها",
         home: "بازگشت به خانه",
         title: "خردیار تاریخ ایران",
-        loading: "پاسخ در دست آماده‌شدن است...",
+        loading: "پرسش تو در دست بررسی است...",
+        searching: "در حال بررسی پرسش...",
         createError: "ساخت گفت‌وگوی تازه انجام نشد.",
         chatError: "پیوند با هوش مصنوعی برقرار نشد.",
         fileTitle: "گزینش پرونده",
@@ -79,7 +82,8 @@ const translations = {
         history: "Chat history",
         home: "Back to home",
         title: "Iran History AI Assistant",
-        loading: "Getting an answer...",
+        loading: "Analyzing your question and preparing an answer...",
+        searching: "Reviewing your question...",
         createError: "Could not create a new conversation.",
         chatError: "Could not connect to AI.",
         fileTitle: "Choose file",
@@ -130,7 +134,7 @@ function initChat() {
     const sidebarUsername = document.getElementById("sidebarUsername");
 
 
-    
+    // ساخت پنجره انتخاب نام گفت‌وگو
 
     const modalOverlay = document.createElement("div");
     modalOverlay.className = "modal-overlay";
@@ -157,7 +161,7 @@ function initChat() {
     const cancelChatName = document.getElementById("cancelChatName");
 
 
-    // -------------------- Translate titles --------------------
+    // تبدیل عنوان گفت‌وگوها
 
     async function translateTitles(titles, language) {
         if (language === "fa" || !titles.length) {
@@ -232,7 +236,7 @@ function initChat() {
     }
 
 
-    // -------------------- Show welcome --------------------
+    // نمایش صفحه خوش‌آمدگویی
 
     function showWelcome() {
         if (!messages) return;
@@ -255,7 +259,7 @@ function initChat() {
     }
 
 
-    // -------------------- Add message --------------------
+    // افزودن پیام
 
     function addMessage(text, sender) {
         if (!messages) return null;
@@ -275,7 +279,74 @@ function initChat() {
     }
 
 
-    // -------------------- Render conversation --------------------
+    // نمایش انیمیشن انتظار
+
+    function showThinking() {
+        if (!messages) return null;
+
+        const container = document.createElement("div");
+        container.className = "message ai-message thinking-message";
+
+        const text = document.createElement("span");
+        text.textContent = translations[selectedLanguage].loading;
+
+        const dots = document.createElement("span");
+        dots.className = "thinking-dots";
+        dots.textContent = "...";
+
+        container.appendChild(text);
+        container.appendChild(dots);
+
+        messages.appendChild(container);
+        messages.scrollTop = messages.scrollHeight;
+
+        return container;
+    }
+
+
+    // نمایش تایپ‌شونده پاسخ
+
+    function typeAnswer(element, text) {
+        return new Promise(function(resolve) {
+            if (!element) {
+                resolve();
+                return;
+            }
+
+            let index = 0;
+
+            if (typingTimer) {
+                clearTimeout(typingTimer);
+                typingTimer = null;
+            }
+
+            const speed = 12;
+
+            function typeNext() {
+                if (index >= text.length) {
+                    typingTimer = null;
+                    resolve();
+                    return;
+                }
+
+                const step = text.length > 3000 ? 5 : 2;
+
+                element.textContent += text.slice(index, index + step);
+                index += step;
+
+                if (messages) {
+                    messages.scrollTop = messages.scrollHeight;
+                }
+
+                typingTimer = setTimeout(typeNext, speed);
+            }
+
+            typeNext();
+        });
+    }
+
+
+    // نمایش تاریخچه
 
     function renderConversation() {
         if (!messages) return;
@@ -298,7 +369,7 @@ function initChat() {
     }
 
 
-    // -------------------- Apply language --------------------
+    // تغییر زبان سایت
 
     function applyLanguage(code) {
         if (!translations[code]) {
@@ -358,18 +429,19 @@ function initChat() {
     }
 
 
-
     function openNameModal() {
         conversationNameInput.value = "";
         modalOverlay.classList.add("show");
         conversationNameInput.focus();
     }
 
+
     function closeNameModal() {
         modalOverlay.classList.remove("show");
     }
 
-   
+
+    // انتخاب زبان
 
     if (languageButton && languageOptions) {
         languageButton.addEventListener("click", function(event) {
@@ -392,6 +464,8 @@ function initChat() {
         });
     }
 
+
+    // دریافت تاریخچه گفت‌وگوها
 
     async function loadConversations() {
         const thisHistory = ++historyVersion;
@@ -416,10 +490,7 @@ function initChat() {
                 return conversation.title || "گفت‌وگوی جدید";
             });
 
-            const titles = await translateTitles(
-                originalTitles,
-                language
-            );
+            const titles = await translateTitles(originalTitles, language);
 
             if (thisHistory !== historyVersion ||
                 language !== selectedLanguage) {
@@ -453,6 +524,7 @@ function initChat() {
     }
 
 
+    // ساخت گفت‌وگوی جدید
 
     async function createConversation(customTitle, keepSelectedFile) {
         const response = await fetch(API + "/conversations", {
@@ -493,7 +565,6 @@ function initChat() {
     }
 
 
-
     async function confirmNewConversation() {
         if (sendingMessage) return;
 
@@ -512,7 +583,6 @@ function initChat() {
 
         } catch (error) {
             console.log("Create conversation error:", error);
-
             alert(translations[selectedLanguage].createError);
 
         } finally {
@@ -520,8 +590,8 @@ function initChat() {
         }
     }
 
-    confirmChatName.addEventListener("click", confirmNewConversation);
 
+    confirmChatName.addEventListener("click", confirmNewConversation);
     cancelChatName.addEventListener("click", closeNameModal);
 
     conversationNameInput.addEventListener("keydown", function(event) {
@@ -541,6 +611,8 @@ function initChat() {
         }
     });
 
+
+    // باز کردن گفت‌وگوی قبلی
 
     async function openConversation(id) {
         if (sendingMessage) return;
@@ -582,7 +654,6 @@ function initChat() {
             });
 
             renderConversation();
-
             loadConversations();
 
         } catch (error) {
@@ -591,7 +662,7 @@ function initChat() {
     }
 
 
-    
+    // پاک کردن فایل انتخاب‌شده
 
     function clearSelectedFile() {
         selectedFile = null;
@@ -623,14 +694,13 @@ function initChat() {
     }
 
 
-  
+    // انتخاب فایل
 
     if (fileButton && fileInput) {
         fileButton.addEventListener("click", function() {
             fileInput.click();
         });
     }
-
 
 
     if (fileInput) {
@@ -674,12 +744,12 @@ function initChat() {
     }
 
 
-
     if (removeFile) {
         removeFile.addEventListener("click", clearSelectedFile);
     }
 
 
+    // ارسال پیام به هوش مصنوعی
 
     async function sendMessage() {
         if (sendingMessage) return;
@@ -707,7 +777,6 @@ function initChat() {
 
         } catch (error) {
             console.log(error);
-
             alert(translations[selectedLanguage].createError);
 
             sendingMessage = false;
@@ -751,10 +820,9 @@ function initChat() {
 
         renderConversation();
 
-        const loading = addMessage(
-            translations[languageForDisplay].loading,
-            "ai"
-        );
+        // نمایش وضعیت انتظار
+
+        const loading = showThinking();
 
         try {
             const response = await fetch(API + "/chat", {
@@ -786,12 +854,20 @@ function initChat() {
                 loading.remove();
             }
 
+            // ایجاد محل نمایش پاسخ
+
+            const answerElement = addMessage("", "ai");
+
+            // تایپ تدریجی پاسخ
+
+            const answer = String(data.answer || "");
+
+            await typeAnswer(answerElement, answer);
+
             currentRawMessages.push({
-                message: data.answer,
+                message: answer,
                 sender: "assistant"
             });
-
-            renderConversation();
 
             await loadConversations();
 
@@ -799,7 +875,9 @@ function initChat() {
             if (loading) {
                 loading.textContent =
                     error.message ||
-                    translations[selectedLanguage].chatError;
+                    translations[languageForDisplay].chatError;
+
+                loading.classList.remove("thinking-message");
             }
 
             console.log("Chat error:", error);
@@ -818,11 +896,11 @@ function initChat() {
     }
 
 
+    // دکمه ارسال
 
     if (sendButton) {
         sendButton.addEventListener("click", sendMessage);
     }
-
 
 
     if (messageInput) {
@@ -835,7 +913,7 @@ function initChat() {
     }
 
 
-  
+    // گفت‌وگوی جدید
 
     if (newChatButton) {
         newChatButton.addEventListener("click", function() {
@@ -846,7 +924,7 @@ function initChat() {
     }
 
 
-  
+    // باز و بسته کردن نوار کناری
 
     if (sidebarToggle && sidebar) {
         sidebarToggle.addEventListener("click", function(event) {
@@ -876,7 +954,7 @@ function initChat() {
     }
 
 
-
+    // منوی حساب کاربری
 
     if (accountButton && accountMenu) {
         accountButton.addEventListener("click", function(event) {
@@ -893,6 +971,7 @@ function initChat() {
     });
 
 
+    // خروج از حساب
 
     if (logoutButton) {
         logoutButton.addEventListener("click", function() {
@@ -915,7 +994,7 @@ function initChat() {
     }
 
 
-    // -------------------- Load profile --------------------
+    // دریافت اطلاعات پروفایل
 
     fetch(API + "/profile", {
         method: "GET",
@@ -976,7 +1055,6 @@ function initChat() {
         console.log("Profile error:", error);
     });
 }
-
 
 
 if (document.readyState === "loading") {
