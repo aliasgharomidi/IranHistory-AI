@@ -752,6 +752,10 @@ def save_message():
         db.close()
 
 
+# --------------------------------------------------
+# CHAT - نسخه اصلاح‌شده برای ذخیره مطمئن پیام‌ها
+# --------------------------------------------------
+
 @app.route("/chat", methods=["POST"])
 def chat():
 
@@ -816,6 +820,7 @@ def chat():
 
         question += "\n\nمحتوای فایل:\n" + file_text
 
+    # مرحله اول: بررسی گفت‌وگو و دریافت تاریخچه
     db = connect_db()
     cursor = db.cursor(dictionary=True)
 
@@ -862,6 +867,7 @@ def chat():
                 "title": "گفت‌وگوی جدید"
             }
 
+        # تاریخچه قبل از ذخیره پیام جدید خوانده می‌شود
         cursor.execute(
             """
             SELECT sender, message
@@ -873,6 +879,40 @@ def chat():
         )
 
         history = cursor.fetchall()
+
+        conversation_title = conversation["title"]
+
+        # پیام کاربر همین‌جا ذخیره می‌شود
+        cursor.execute(
+            """
+            INSERT INTO messages
+            (conversation_id, sender, message)
+            VALUES (%s, %s, %s)
+            """,
+            (conversation_id, "user", question)
+        )
+
+        user_message_id = cursor.lastrowid
+
+        # عنوان فقط برای اولین پیام تنظیم می‌شود
+        if conversation_title == "گفت‌وگوی جدید":
+
+            title = question[:60].strip()
+
+            if not title:
+                title = "گفت‌وگوی جدید"
+
+            cursor.execute(
+                """
+                UPDATE conversations
+                SET title = %s
+                WHERE id = %s AND user_id = %s
+                """,
+                (title, conversation_id, user_id)
+            )
+
+        # ذخیره پیام کاربر و عنوان قبل از شروع تولید پاسخ
+        db.commit()
 
         messages_for_ai = [{
             "role": "system",
@@ -897,6 +937,7 @@ def chat():
 """
             })
 
+        # تاریخچه قبلی به هوش مصنوعی داده می‌شود
         for item in history[-12:]:
 
             role = (
@@ -910,12 +951,11 @@ def chat():
                 "content": item["message"][:5000]
             })
 
+        # پرسش جدید فقط یک بار به مدل داده می‌شود
         messages_for_ai.append({
             "role": "user",
             "content": question
         })
-
-        conversation_title = conversation["title"]
 
     except Exception as error:
 
@@ -934,6 +974,7 @@ def chat():
         cursor.close()
         db.close()
 
+    # مرحله دوم: تولید کامل پاسخ و ذخیره آن
     @stream_with_context
     def generate():
 
@@ -962,18 +1003,11 @@ def chat():
                         continue
 
                     choice = chunk.choices[0]
-
                     content = choice.delta.content
 
                     if content:
-
                         current_part.append(content)
                         answer_parts.append(content)
-
-                        yield sse_event({
-                            "type": "chunk",
-                            "content": content
-                        })
 
                     if choice.finish_reason:
                         finish_reason = choice.finish_reason
@@ -983,7 +1017,6 @@ def chat():
                 if finish_reason == "length":
 
                     if continuation_number >= max_continuations:
-
                         yield sse_event({
                             "type": "error",
                             "message": (
@@ -1024,19 +1057,11 @@ def chat():
                 })
                 return
 
+            # پاسخ قبل از ارسال به مرورگر در دیتابیس ذخیره می‌شود
             save_db = connect_db()
             save_cursor = save_db.cursor()
 
             try:
-
-                save_cursor.execute(
-                    """
-                    INSERT INTO messages
-                    (conversation_id, sender, message)
-                    VALUES (%s, %s, %s)
-                    """,
-                    (conversation_id, "user", question)
-                )
 
                 save_cursor.execute(
                     """
@@ -1049,19 +1074,6 @@ def chat():
 
                 assistant_message_id = save_cursor.lastrowid
 
-                if conversation_title == "گفت‌وگوی جدید":
-
-                    title = question[:60]
-
-                    save_cursor.execute(
-                        """
-                        UPDATE conversations
-                        SET title = %s
-                        WHERE id = %s AND user_id = %s
-                        """,
-                        (title, conversation_id, user_id)
-                    )
-
                 save_db.commit()
 
             except Exception:
@@ -1072,16 +1084,30 @@ def chat():
                 save_cursor.close()
                 save_db.close()
 
+            # فقط پس از ذخیره موفق، پاسخ به مرورگر فرستاده می‌شود
+            chunk_size = 300
+
+            for index in range(0, len(answer), chunk_size):
+
+                part = answer[index:index + chunk_size]
+
+                yield sse_event({
+                    "type": "chunk",
+                    "content": part
+                })
+
             yield sse_event({
                 "type": "done",
                 "conversation_id": conversation_id,
-                "message_id": assistant_message_id
+                "message_id": assistant_message_id,
+                "user_message_id": user_message_id,
+                "answer": answer
             })
 
         except Exception as error:
 
             app.logger.exception(
-                "AI streaming or saving failed: %s",
+                "AI generation or saving failed: %s",
                 error
             )
 
@@ -1103,6 +1129,10 @@ def chat():
         }
     )
 
+
+# --------------------------------------------------
+# WORD EXPORT
+# --------------------------------------------------
 
 def set_paragraph_rtl(paragraph):
 
