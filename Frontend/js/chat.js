@@ -649,8 +649,6 @@ function initChat() {
         return message;
     }
 
-    // اصلاح‌شده: در صورت پیدا نشدن پیام قبلی، false برمی‌گرداند
-    // تا درخواست از مسیر عادی /chat دوباره ارسال شود.
     async function retryPreviousRequest(requestData) {
         if (!requestData || !requestData.userMessageId) {
             return false;
@@ -728,7 +726,6 @@ function initChat() {
                     throw new Error(translations[selectedLanguage].retryError);
                 }
 
-                // اگر پیام در دیتابیس موجود نباشد، درخواست جدید ساخته می‌شود.
                 const retryAvailable = await retryPreviousRequest(requestData);
 
                 if (!retryAvailable) {
@@ -1215,7 +1212,7 @@ function initChat() {
         }
     }
 
-    async function stopCurrentRequest() {
+    async function {
         if (!activeRequest) return;
 
         const request = activeRequest;
@@ -1263,19 +1260,6 @@ function initChat() {
         }
 
         updateSendButton();
-
-        if (request.generationId) {
-            fetch(API + "/chat/cancel", {
-                method: "POST",
-                credentials: "include",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    generation_id: request.generationId
-                })
-            }).catch(error => {
-                console.log("Cancel request error:", error);
-            });
-        }
     }
 
     if (languageButton && languageOptions) {
@@ -1465,8 +1449,6 @@ function initChat() {
 
             const pendingRetry = retryRequestsByConversation[String(id)];
 
-            // اصلاح‌شده: شناسه محلی درخواست برای پیام‌های بازیابی‌شده
-            // نیز حفظ می‌شود تا پیام تکراری ساخته نشود.
             currentRawMessages = messageList.map(item => {
                 const restoredMessage = {
                     id: item.id,
