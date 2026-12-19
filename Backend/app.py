@@ -2,7 +2,10 @@
 import os
 import json
 
-from flask import Flask, request, jsonify, session
+from flask import (
+    Flask, request, jsonify, session,
+    Response, stream_with_context
+)
 from flask_cors import CORS
 from db import connect_db
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -248,6 +251,18 @@ Use clear language and organized explanations.
 قانون زبان
 ==================================================
 """ + language_instruction
+
+
+# ==================================================
+# ارسال رویدادهای استریم
+# ==================================================
+
+def sse_event(data):
+
+    return "data: " + json.dumps(
+        data,
+        ensure_ascii=False
+    ) + "\n\n"
 
 
 # ==================================================
@@ -827,7 +842,7 @@ def save_message():
 
 
 # ==================================================
-# چت با هوش مصنوعی
+# چت با هوش مصنوعی - پاسخ تدریجی
 # ==================================================
 
 @app.route("/chat", methods=["POST"])
@@ -837,6 +852,8 @@ def chat():
         return jsonify({
             "message": "ابتدا وارد حساب شوید."
         }), 401
+
+    user_id = session["user_id"]
 
     if request.is_json:
 
@@ -867,6 +884,8 @@ def chat():
     if language not in ["fa", "parsi", "en"]:
         language = "fa"
 
+    # استخراج محتوای فایل
+
     file_text = ""
 
     if uploaded_file and uploaded_file.filename:
@@ -881,20 +900,16 @@ def chat():
                 "message": str(error)
             }), 400
 
+    # مدیریت فایل تصویری
+
     if file_text.startswith("[تصویر"):
 
         if not question:
 
-            return jsonify({
-                "message": (
-                    "تصویر دریافت شد؛ اما تحلیل محتوای آن "
-                    "در این نسخه فعال نیست."
-                ),
-                "answer": (
-                    "تصویر دریافت شد؛ اما امکان تحلیل محتوای "
-                    "آن در این نسخه وجود ندارد."
-                )
-            })
+            question = (
+                "کاربر یک تصویر ارسال کرده است. "
+                "توضیح بده که تحلیل تصویر در این نسخه فعال نیست."
+            )
 
         question += "\n\n" + file_text
 
@@ -904,6 +919,8 @@ def chat():
             question = "لطفاً محتوای فایل بارگذاری‌شده را بررسی کن."
 
         question += "\n\nمحتوای فایل:\n" + file_text
+
+    # دریافت تاریخچه و بررسی گفت‌وگو
 
     db = connect_db()
     cursor = db.cursor(dictionary=True)
@@ -926,7 +943,7 @@ def chat():
             conversation = get_user_conversation(
                 cursor,
                 conversation_id,
-                session["user_id"]
+                user_id
             )
 
             if not conversation:
@@ -942,7 +959,7 @@ def chat():
                 INSERT INTO conversations (user_id, title)
                 VALUES (%s, %s)
                 """,
-                (session["user_id"], "گفت‌وگوی جدید")
+                (user_id, "گفت‌وگوی جدید")
             )
 
             conversation_id = cursor.lastrowid
@@ -973,7 +990,7 @@ def chat():
             }
         ]
 
-        # ارسال ۱۲ پیام آخر برای حفظ ارتباط گفت‌وگو
+        # استفاده از ۱۲ پیام آخر
 
         for item in history[-12:]:
 
@@ -993,96 +1010,155 @@ def chat():
             "content": question
         })
 
-        # درخواست پاسخ از هوش مصنوعی
-
-        try:
-
-            response = client.chat.completions.create(
-                model="deepseek-chat",
-                messages=messages_for_ai,
-                temperature=0.6,
-                max_tokens=4000
-            )
-
-            answer = response.choices[0].message.content
-
-            if not answer:
-                answer = "پاسخی از سرویس هوش مصنوعی دریافت نشد."
-
-        except Exception as error:
-
-            app.logger.exception(
-                "AI request failed: %s",
-                error
-            )
-
-            return jsonify({
-                "message": "در دریافت پاسخ از هوش مصنوعی مشکلی پیش آمد."
-            }), 502
-
-        # ذخیره پرسش کاربر
-
-        cursor.execute(
-            """
-            INSERT INTO messages (conversation_id, sender, message)
-            VALUES (%s, %s, %s)
-            """,
-            (conversation_id, "user", question)
-        )
-
-        # ذخیره پاسخ هوش مصنوعی
-
-        cursor.execute(
-            """
-            INSERT INTO messages (conversation_id, sender, message)
-            VALUES (%s, %s, %s)
-            """,
-            (conversation_id, "assistant", answer)
-        )
-
-        # تنظیم عنوان بر اساس اولین پرسش
-
-        if conversation["title"] == "گفت‌وگوی جدید":
-
-            title = question[:60]
-
-            cursor.execute(
-                """
-                UPDATE conversations
-                SET title = %s
-                WHERE id = %s AND user_id = %s
-                """,
-                (
-                    title,
-                    conversation_id,
-                    session["user_id"]
-                )
-            )
-
-        db.commit()
-
-        return jsonify({
-            "answer": answer,
-            "conversation_id": conversation_id
-        })
+        conversation_title = conversation["title"]
 
     except Exception as error:
 
         db.rollback()
 
         app.logger.exception(
-            "Chat processing failed: %s",
+            "Preparing chat failed: %s",
             error
         )
 
         return jsonify({
-            "message": "در پردازش پیام مشکلی پیش آمد."
+            "message": "در آماده‌سازی گفت‌وگو مشکلی پیش آمد."
         }), 500
 
     finally:
 
         cursor.close()
         db.close()
+
+    # شروع ارسال تدریجی پاسخ
+
+    @stream_with_context
+    def generate():
+
+        answer_parts = []
+
+        try:
+
+            ai_stream = client.chat.completions.create(
+                model="deepseek-chat",
+                messages=messages_for_ai,
+                temperature=0.6,
+                max_tokens=4000,
+                stream=True
+            )
+
+            # دریافت تکه‌های پاسخ از GapGPT
+
+            for chunk in ai_stream:
+
+                if not chunk.choices:
+                    continue
+
+                content = chunk.choices[0].delta.content
+
+                if content:
+
+                    answer_parts.append(content)
+
+                    yield sse_event({
+                        "type": "chunk",
+                        "content": content
+                    })
+
+            answer = "".join(answer_parts).strip()
+
+            if not answer:
+
+                answer = "پاسخی از سرویس هوش مصنوعی دریافت نشد."
+
+                yield sse_event({
+                    "type": "chunk",
+                    "content": answer
+                })
+
+            # ذخیره پرسش و پاسخ پس از پایان تولید پاسخ
+
+            save_db = connect_db()
+            save_cursor = save_db.cursor()
+
+            try:
+
+                save_cursor.execute(
+                    """
+                    INSERT INTO messages
+                    (conversation_id, sender, message)
+                    VALUES (%s, %s, %s)
+                    """,
+                    (conversation_id, "user", question)
+                )
+
+                save_cursor.execute(
+                    """
+                    INSERT INTO messages
+                    (conversation_id, sender, message)
+                    VALUES (%s, %s, %s)
+                    """,
+                    (conversation_id, "assistant", answer)
+                )
+
+                # عنوان گفت‌وگو از اولین پرسش ساخته می‌شود
+
+                if conversation_title == "گفت‌وگوی جدید":
+
+                    title = question[:60]
+
+                    save_cursor.execute(
+                        """
+                        UPDATE conversations
+                        SET title = %s
+                        WHERE id = %s AND user_id = %s
+                        """,
+                        (title, conversation_id, user_id)
+                    )
+
+                save_db.commit()
+
+            except Exception:
+
+                save_db.rollback()
+                raise
+
+            finally:
+
+                save_cursor.close()
+                save_db.close()
+
+            # اعلام پایان موفقیت‌آمیز
+
+            yield sse_event({
+                "type": "done",
+                "conversation_id": conversation_id
+            })
+
+        except Exception as error:
+
+            app.logger.exception(
+                "AI streaming failed: %s",
+                error
+            )
+
+            yield sse_event({
+                "type": "error",
+                "message": (
+                    "در دریافت یا ذخیره پاسخ هوش مصنوعی "
+                    "مشکلی پیش آمد."
+                )
+            })
+
+    return Response(
+        generate(),
+        content_type="text/event-stream; charset=utf-8",
+        headers={
+            "Cache-Control": "no-cache, no-transform",
+            "X-Accel-Buffering": "no",
+            "Connection": "keep-alive"
+        }
+    )
 
 
 # ==================================================
@@ -1208,5 +1284,6 @@ if __name__ == "__main__":
     app.run(
         host="0.0.0.0",
         port=5000,
-        debug=False
+        debug=False,
+        threaded=True
     )
