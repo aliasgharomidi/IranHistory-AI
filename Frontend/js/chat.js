@@ -649,6 +649,7 @@ function initChat() {
         return message;
     }
 
+    // اگر پیام قبلی پیدا نشود، درخواست از مسیر عادی /chat ارسال می‌شود.
     async function retryPreviousRequest(requestData) {
         if (!requestData || !requestData.userMessageId) {
             return false;
@@ -1212,7 +1213,8 @@ function initChat() {
         }
     }
 
-    async function {
+    // نسخه اصلاح‌شده: درخواست به مسیر ناموجود /chat/cancel ارسال نمی‌شود.
+    async function stopCurrentRequest() {
         if (!activeRequest) return;
 
         const request = activeRequest;
