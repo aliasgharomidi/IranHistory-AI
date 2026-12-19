@@ -1,4 +1,3 @@
-
 const API = "https://iranhistory-ai.onrender.com";
 const TYPING_SPEED = 100;
 
@@ -180,10 +179,7 @@ function initChat() {
             if (messages) messages.scrollTop = messages.scrollHeight;
         }
 
-        typingTimer = setTimeout(
-            runTypingQueue,
-            /^\s+$/.test(word) ? 0 : TYPING_SPEED
-        );
+        typingTimer = setTimeout(runTypingQueue, /^\s+$/.test(word) ? 0 : TYPING_SPEED);
     }
 
     function enqueueTyping(element, fullText) {
@@ -335,7 +331,6 @@ function initChat() {
                 textarea.remove();
                 if (!copied) throw new Error("Copy failed");
             }
-
             showCopyToast();
         } catch (error) {
             console.log("Copy error:", error);
@@ -367,10 +362,7 @@ function initChat() {
                 method: "POST",
                 credentials: "include",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    texts: missingTitles,
-                    language: language
-                })
+                body: JSON.stringify({ texts: missingTitles, language: language })
             });
 
             if (!response.ok) throw new Error("Title translation failed");
@@ -388,11 +380,7 @@ function initChat() {
                 titleTranslationCache[language + "|" + originalTitle] = translated;
             });
 
-            localStorage.setItem(
-                "titleTranslationCache",
-                JSON.stringify(titleTranslationCache)
-            );
-
+            localStorage.setItem("titleTranslationCache", JSON.stringify(titleTranslationCache));
             return result;
         } catch (error) {
             console.log("Title translation error:", error);
@@ -466,11 +454,7 @@ function initChat() {
     }
 
     function isAcknowledgementMessage(text) {
-        const value = String(text || "")
-            .replace(/\s+/g, " ")
-            .trim()
-            .toLowerCase();
-
+        const value = String(text || "").replace(/\s+/g, " ").trim().toLowerCase();
         if (!value) return true;
 
         const patterns = [
@@ -497,14 +481,10 @@ function initChat() {
             cache: "no-store"
         });
 
-        if (!response.ok) {
-            throw new Error("دریافت تاریخچه برای ساخت فایل ناموفق بود.");
-        }
+        if (!response.ok) throw new Error("دریافت تاریخچه برای ساخت فایل ناموفق بود.");
 
         const data = await response.json();
-        const messageList = Array.isArray(data)
-            ? data
-            : (data.messages || []);
+        const messageList = Array.isArray(data) ? data : (data.messages || []);
 
         for (let i = messageList.length - 1; i >= 0; i--) {
             const item = messageList[i];
@@ -513,7 +493,6 @@ function initChat() {
             if (item.id === null || item.id === undefined) continue;
 
             const content = String(item.message || "").trim();
-
             if (!content || isAcknowledgementMessage(content)) continue;
 
             return item.id;
@@ -543,41 +522,20 @@ function initChat() {
             /مقاله|گزارش|تحقیق|انشا|متن|essay|article|report/i.test(normalized);
 
         const hasReference =
-            /این\s+(پاسخ|مقاله|متن|گزارش|تحقیق)|همین\s+(پاسخ|مقاله|متن|گزارش|تحقیق)|مقاله\s+بالا|متن\s+بالا|پاسخ\s+بالا|گزارش\s+بالا|تحقیق\s+بالا|پاسخ\s+قبلی|مقاله\s+قبلی|متن\s+قبلی|جواب\s+قبلی|همین|قبلی|above|previous\s+(answer|article|text|report)/i.test(normalized);
+            /این\s+(پاسخ|مقاله|متن|گزارش|تحقیق)|همین\s+(پاسخ|مقاله|متن|گزارش|تحقیق)|مقاله\s+بالا|متن\s+بالا|پاسخ\s+بالا|گزارش\s+بالا|تحقیق\s+بالا|پاسخ\s+قبلی|مقاله\s+قبلی|متن\s+قبلی|جواب\s+قبلی|above|previous\s+(answer|article|text|report)/i.test(normalized);
 
         const hasGenerationVerb =
-            /بنویس|بنویسید|بنویسم|نگارش|تألیف|تالیف|تولید|ایجاد|آماده|تهیه|بساز|برام|برایم|می\s*خوام|می\s*خواهم|میخوام|میخواهم|می\s*نویسی|بنویسه|write|generate|compose|draft|prepare|create/i.test(normalized);
+            /بنویس|بنویسید|بنویسم|نگارش|تألیف|تالیف|تولید|ایجاد|آماده|تهیه|بساز|برام|برایم|می\s*خوام|می\s*خواهم|میخوام|میخواهم|write|generate|compose|draft|prepare|create/i.test(normalized);
 
-        const hasExportVerb =
-            /تبدیل|خروجی|دانلود|ذخیره|دریافت|بساز|بسازید|درست\s*کن|کن|کنید|export|convert|download|save/i.test(normalized);
+        const generateFirst = hasContentType && hasGenerationVerb && !hasReference;
 
-        const onlyFormat =
-            /^(ورد|وُرد|word|docx|pdf|پی\s*دی\s*اف)$/i.test(normalized);
+        const exportIntent =
+            /کن|کنید|تبدیل|بساز|بسازید|تهیه|درست|خروجی|دانلود|ذخیره|دریافت|می\s*خوام|می\s*خواهم|میخوام|میخواهم|export|convert|make|download|save/i.test(normalized) ||
+            (hasContentType && hasGenerationVerb);
 
-        if (!hasReference &&
-            (hasGenerationVerb ||
-             (hasContentType && /درباره|راجع\s*به|پیرامون/i.test(normalized)))) {
-            return {
-                format: format,
-                generateFirst: true
-            };
-        }
+        if (!exportIntent) return null;
 
-        if (hasReference || hasExportVerb || onlyFormat) {
-            return {
-                format: format,
-                generateFirst: false
-            };
-        }
-
-        if (hasContentType && hasGenerationVerb) {
-            return {
-                format: format,
-                generateFirst: true
-            };
-        }
-
-        return null;
+        return { format: format, generateFirst: generateFirst };
     }
 
     function appendExportMessage(item) {
@@ -658,10 +616,7 @@ function initChat() {
             }
 
             const blob = await response.blob();
-
-            if (!blob.size) {
-                throw new Error(translations[language].exportError);
-            }
+            if (!blob.size) throw new Error(translations[language].exportError);
 
             const fileURL = URL.createObjectURL(blob);
             const fileName = format === "pdf"
@@ -700,11 +655,7 @@ function initChat() {
                 loading.appendChild(link);
             }
         } catch (error) {
-            if (loading) {
-                loading.textContent =
-                    error.message || translations[language].exportError;
-            }
-
+            if (loading) loading.textContent = error.message || translations[language].exportError;
             console.log("Export error:", error);
         } finally {
             if (!fromSend) {
@@ -824,9 +775,7 @@ function initChat() {
 
             const titles = await translateTitles(originalTitles, language);
 
-            if (thisHistory !== historyVersion ||
-                language !== selectedLanguage) return;
-
+            if (thisHistory !== historyVersion || language !== selectedLanguage) return;
             if (!historyList) return;
 
             historyList.innerHTML = "";
@@ -840,10 +789,7 @@ function initChat() {
                     item.classList.add("active");
                 }
 
-                item.addEventListener("click", () =>
-                    openConversation(conversation.id)
-                );
-
+                item.addEventListener("click", () => openConversation(conversation.id));
                 historyList.appendChild(item);
             });
         } catch (error) {
@@ -864,9 +810,7 @@ function initChat() {
         const data = await response.json();
         currentConversationId = data.conversation_id || data.id;
 
-        if (!currentConversationId) {
-            throw new Error("Conversation ID missing");
-        }
+        if (!currentConversationId) throw new Error("Conversation ID missing");
 
         resetTyping();
         currentRawMessages = [];
@@ -876,7 +820,6 @@ function initChat() {
 
         showWelcome();
         await loadConversations();
-
         return currentConversationId;
     }
 
@@ -906,7 +849,6 @@ function initChat() {
             event.preventDefault();
             confirmNewConversation();
         }
-
         if (event.key === "Escape") closeNameModal();
     });
 
@@ -920,7 +862,6 @@ function initChat() {
         currentRawMessages = [];
 
         const thisRender = ++renderVersion;
-
         if (messages) messages.innerHTML = "";
 
         try {
@@ -935,9 +876,7 @@ function initChat() {
             if (Number(id) !== Number(currentConversationId) ||
                 thisRender !== renderVersion) return;
 
-            const messageList = Array.isArray(data)
-                ? data
-                : (data.messages || []);
+            const messageList = Array.isArray(data) ? data : (data.messages || []);
 
             currentRawMessages = messageList.map(item => ({
                 id: item.id,
@@ -1005,13 +944,10 @@ function initChat() {
         });
     }
 
-    if (removeFile) {
-        removeFile.addEventListener("click", clearSelectedFile);
-    }
+    if (removeFile) removeFile.addEventListener("click", clearSelectedFile);
 
     async function readChatResponse(response, onChunk) {
-        const contentType =
-            (response.headers.get("content-type") || "").toLowerCase();
+        const contentType = (response.headers.get("content-type") || "").toLowerCase();
 
         if (!response.ok) {
             let errorMessage = translations[selectedLanguage].chatError;
@@ -1043,16 +979,11 @@ function initChat() {
 
         function processEvent(eventText) {
             const lines = eventText.split(/\r?\n/);
-            const dataLines = lines.filter(line =>
-                line.indexOf("data:") === 0
-            );
+            const dataLines = lines.filter(line => line.indexOf("data:") === 0);
 
             if (!dataLines.length) return;
 
-            const payloadText = dataLines
-                .map(line => line.slice(5).trim())
-                .join("\n");
-
+            const payloadText = dataLines.map(line => line.slice(5).trim()).join("\n");
             if (!payloadText || payloadText === "[DONE]") return;
 
             let payload;
@@ -1070,15 +1001,10 @@ function initChat() {
             finalData = Object.assign(finalData, payload);
 
             if (payload.type === "error" || payload.error) {
-                throw new Error(
-                    payload.message ||
-                    payload.error ||
-                    translations[selectedLanguage].chatError
-                );
+                throw new Error(payload.message || payload.error || translations[selectedLanguage].chatError);
             }
 
-            if (payload.type === "chunk" &&
-                typeof payload.content === "string") {
+            if (payload.type === "chunk" && typeof payload.content === "string") {
                 answer += payload.content;
                 if (onChunk) onChunk(answer);
             } else if (typeof payload.answer === "string") {
@@ -1104,16 +1030,10 @@ function initChat() {
 
         if (buffer.trim()) processEvent(buffer);
 
-        if (!answer && typeof finalData.answer === "string") {
-            answer = finalData.answer;
-        }
+        if (!answer && typeof finalData.answer === "string") answer = finalData.answer;
 
         if (!answer) {
-            throw new Error(
-                finalData.message ||
-                finalData.error ||
-                translations[selectedLanguage].chatError
-            );
+            throw new Error(finalData.message || finalData.error || translations[selectedLanguage].chatError);
         }
 
         finalData.answer = answer;
@@ -1123,211 +1043,148 @@ function initChat() {
     async function sendMessage() {
         if (sendingMessage) return;
 
-        const originalQuestion = messageInput
-            ? messageInput.value.trim()
-            : "";
-
+        const originalQuestion = messageInput ? messageInput.value.trim() : "";
         const fileToSend = selectedFile;
 
         if (!originalQuestion && !fileToSend) return;
 
-        const exportRequest = !fileToSend
-            ? detectExportRequest(originalQuestion)
-            : null;
+        const exportRequest = !fileToSend ? detectExportRequest(originalQuestion) : null;
+        let exportAfterAnswer = null;
+        let exportTargetMessageId = null;
+        let exportUsesNewAnswer = false;
 
-        const exportAfterAnswer = exportRequest
-            ? exportRequest.format
-            : null;
-
-        const exportUsesNewAnswer = exportRequest
-            ? exportRequest.generateFirst
-            : false;
+        if (exportRequest) {
+            exportAfterAnswer = exportRequest.format;
+            exportUsesNewAnswer = exportRequest.generateFirst;
+        }
 
         const question = originalQuestion;
 
         sendingMessage = true;
-
         if (sendButton) sendButton.disabled = true;
 
         try {
-            if (exportAfterAnswer && !exportUsesNewAnswer) {
-                if (!currentConversationId) {
-                    addMessage(
-                        translations[selectedLanguage].exportNoAnswer,
-                        "ai"
-                    );
-                    return;
-                }
+            if (!currentConversationId) await createConversation("", true);
+        } catch (error) {
+            console.log(error);
+            alert(translations[selectedLanguage].createError);
+            sendingMessage = false;
+            if (sendButton) sendButton.disabled = false;
+            return;
+        }
 
-                const targetMessageId = await findPreviousExportTarget(
-                    currentConversationId
-                );
+        const conversationForRequest = currentConversationId;
+        const languageForDisplay = selectedLanguage;
 
-                if (targetMessageId === null ||
-                    targetMessageId === undefined) {
-                    addMessage(
-                        translations[selectedLanguage].exportNoAnswer,
-                        "ai"
-                    );
-                    return;
-                }
-
-                if (messageInput) messageInput.value = "";
-
-                await exportLastAnswer(
-                    exportAfterAnswer,
-                    true,
-                    targetMessageId
-                );
-
+        if (exportAfterAnswer && !exportUsesNewAnswer) {
+            try {
+                exportTargetMessageId = await findPreviousExportTarget(conversationForRequest);
+            } catch (error) {
+                console.log("Find export target error:", error);
+                addMessage(translations[selectedLanguage].exportNoAnswer, "ai");
+                sendingMessage = false;
+                if (sendButton) sendButton.disabled = false;
                 return;
             }
+        }
 
-            if (!currentConversationId) {
-                await createConversation("", true);
+        const formData = new FormData();
+        formData.append("question", question);
+        formData.append("conversation_id", conversationForRequest);
+        formData.append("language", languageForDisplay);
+
+        if (fileToSend) formData.append("file", fileToSend);
+
+        const displayedMessage = fileToSend
+            ? (originalQuestion ? originalQuestion + "\n" : "") +
+              translations[languageForDisplay].file + " " + fileToSend.name
+            : originalQuestion;
+
+        if (messageInput) messageInput.value = "";
+
+        if (displayedMessage) {
+            currentRawMessages.push({
+                id: null,
+                message: displayedMessage,
+                sender: "user"
+            });
+        }
+
+        renderConversation();
+
+        const loading = addThinkingMessage();
+        let answerElement = null;
+        let latestAnswer = "";
+
+        try {
+            const response = await fetch(API + "/chat", {
+                method: "POST",
+                credentials: "include",
+                body: formData
+            });
+
+            const data = await readChatResponse(response, answer => {
+                latestAnswer = answer;
+
+                if (loading && loading.isConnected) loading.remove();
+
+                if (!answerElement) answerElement = addMessage("", "ai");
+
+                if (answerElement) enqueueTyping(answerElement, latestAnswer);
+            });
+
+            await finishTyping();
+
+            if (Number(conversationForRequest) !== Number(currentConversationId)) return;
+            if (loading) loading.remove();
+
+            if (!data.message_id) {
+                throw new Error("شناسه پاسخ از سرور دریافت نشد. لطفاً دوباره تلاش کن.");
             }
 
-            const conversationForRequest = currentConversationId;
-            const languageForDisplay = selectedLanguage;
+            if (!answerElement) answerElement = addMessage(data.answer || "", "ai");
 
-            const formData = new FormData();
-            formData.append("question", question);
-            formData.append("conversation_id", conversationForRequest);
-            formData.append("language", languageForDisplay);
+            currentRawMessages.push({
+                id: data.message_id,
+                message: data.answer,
+                sender: "assistant"
+            });
 
-            if (fileToSend) {
-                formData.append("file", fileToSend);
-            }
-
-            const displayedMessage = fileToSend
-                ? (originalQuestion ? originalQuestion + "\n" : "") +
-                  translations[languageForDisplay].file + " " + fileToSend.name
-                : originalQuestion;
-
-            if (messageInput) messageInput.value = "";
-
-            if (displayedMessage) {
-                currentRawMessages.push({
-                    id: null,
-                    message: displayedMessage,
-                    sender: "user"
-                });
-            }
+            if (selectedFile === fileToSend) clearSelectedFile();
 
             renderConversation();
+            await loadConversations();
 
-            const loading = addThinkingMessage();
-            let answerElement = null;
-            let latestAnswer = "";
+            if (exportAfterAnswer) {
+                const targetMessageId = exportUsesNewAnswer
+                    ? data.message_id
+                    : exportTargetMessageId;
 
-            try {
-                const response = await fetch(API + "/chat", {
-                    method: "POST",
-                    credentials: "include",
-                    body: formData
-                });
-
-                const data = await readChatResponse(response, answer => {
-                    latestAnswer = answer;
-
-                    if (loading && loading.isConnected) {
-                        loading.remove();
-                    }
-
-                    if (!answerElement) {
-                        answerElement = addMessage("", "ai");
-                    }
-
-                    if (answerElement) {
-                        enqueueTyping(answerElement, latestAnswer);
-                    }
-                });
-
-                await finishTyping();
-
-                if (Number(conversationForRequest) !==
-                    Number(currentConversationId)) {
-                    return;
+                if (targetMessageId !== null && targetMessageId !== undefined) {
+                    await exportLastAnswer(exportAfterAnswer, true, targetMessageId);
+                } else {
+                    addMessage(translations[selectedLanguage].exportNoAnswer, "ai");
                 }
-
-                if (loading) loading.remove();
-
-                if (!data.message_id) {
-                    throw new Error(
-                        "شناسه پاسخ از سرور دریافت نشد. لطفاً دوباره تلاش کن."
-                    );
-                }
-
-                if (!answerElement) {
-                    answerElement = addMessage(data.answer || "", "ai");
-                }
-
-                currentRawMessages.push({
-                    id: data.message_id,
-                    message: data.answer,
-                    sender: "assistant"
-                });
-
-                if (selectedFile === fileToSend) {
-                    clearSelectedFile();
-                }
-
-                renderConversation();
-                await loadConversations();
-
-                if (exportAfterAnswer && exportUsesNewAnswer) {
-                    await exportLastAnswer(
-                        exportAfterAnswer,
-                        true,
-                        data.message_id
-                    );
-                }
-
-            } catch (error) {
-                if (loading && loading.isConnected) {
-                    loading.textContent =
-                        error.message ||
-                        translations[selectedLanguage].chatError;
-
-                    loading.dataset.copyable = "false";
-
-                } else if (answerElement && !latestAnswer) {
-                    answerElement.textContent =
-                        error.message ||
-                        translations[selectedLanguage].chatError;
-
-                } else if (!loading && !answerElement) {
-                    addMessage(
-                        error.message ||
-                        translations[selectedLanguage].chatError,
-                        "ai"
-                    );
-                }
-
-                console.log("Chat error:", error);
+            }
+        } catch (error) {
+            if (loading && loading.isConnected) {
+                loading.textContent = error.message || translations[selectedLanguage].chatError;
+                loading.dataset.copyable = "false";
+            } else if (answerElement && !latestAnswer) {
+                answerElement.textContent = error.message || translations[selectedLanguage].chatError;
+            } else if (!loading && !answerElement) {
+                addMessage(error.message || translations[selectedLanguage].chatError, "ai");
             }
 
-        } catch (error) {
-            addMessage(
-                error.message ||
-                translations[selectedLanguage].exportError,
-                "ai",
-                false
-            );
-
-            console.log("Message error:", error);
-
+            console.log("Chat error:", error);
         } finally {
             sendingMessage = false;
-
             if (sendButton) sendButton.disabled = false;
             if (messageInput) messageInput.focus();
         }
     }
 
-    if (sendButton) {
-        sendButton.addEventListener("click", sendMessage);
-    }
+    if (sendButton) sendButton.addEventListener("click", sendMessage);
 
     if (messageInput) {
         messageInput.addEventListener("keydown", event => {
@@ -1352,12 +1209,10 @@ function initChat() {
 
         document.addEventListener("click", event => {
             if (window.innerWidth <= 1024) {
-                const clickedOutside =
-                    !sidebar.contains(event.target) &&
+                const clickedOutside = !sidebar.contains(event.target) &&
                     !sidebarToggle.contains(event.target);
 
-                if (clickedOutside &&
-                    !sidebar.classList.contains("hidden")) {
+                if (clickedOutside && !sidebar.classList.contains("hidden")) {
                     sidebar.classList.add("hidden");
                 }
             }
@@ -1378,9 +1233,7 @@ function initChat() {
     }
 
     document.addEventListener("click", event => {
-        if (userAccount &&
-            accountMenu &&
-            !userAccount.contains(event.target)) {
+        if (userAccount && accountMenu && !userAccount.contains(event.target)) {
             accountMenu.classList.remove("show");
         }
     });
@@ -1399,9 +1252,7 @@ function initChat() {
                     alert(translations[selectedLanguage].logout);
                 }
             })
-            .catch(() =>
-                alert(translations[selectedLanguage].serverError)
-            );
+            .catch(() => alert(translations[selectedLanguage].serverError));
         });
     }
 
@@ -1414,7 +1265,6 @@ function initChat() {
             window.location.replace("./login.html");
             return null;
         }
-
         return response.json();
     })
     .then(user => {
@@ -1422,7 +1272,6 @@ function initChat() {
 
         const fullname = user.fullname || "";
         const username = user.username || "کاربر";
-
         const initial = fullname.trim()
             ? fullname.trim().charAt(0)
             : username.trim().charAt(0);
@@ -1438,7 +1287,6 @@ function initChat() {
 
         if (pendingQuestion) {
             if (messageInput) messageInput.value = pendingQuestion;
-
             sessionStorage.removeItem("pendingQuestion");
             sendMessage();
         } else {
