@@ -1,4 +1,3 @@
-
 import os
 import json
 import io
@@ -106,6 +105,7 @@ def normalize_text(text):
         .replace("ك", "ک")
         .replace("‌", " ")
         .replace("\u200c", " ")
+        .strip()
     )
 
 
@@ -116,7 +116,8 @@ def is_new_content_request(question):
         return False
 
     has_content = re.search(
-        r"مقاله|تحقیق|گزارش|انشا|essay|article|report",
+        r"مقاله|تحقیق|گزارش|انشا|essay|article|report|"
+        r"پژوهش|متن کامل|تحلیل تاریخی",
         text,
         re.IGNORECASE
     )
@@ -124,7 +125,8 @@ def is_new_content_request(question):
     has_generation = re.search(
         r"بنویس|بنویسید|بنویسم|نگارش|تألیف|تالیف|تولید|ایجاد|"
         r"آماده|تهیه|بساز|برام|برایم|می\s*خوام|می\s*خواهم|"
-        r"میخوام|میخواهم|write|generate|compose|draft|prepare|create",
+        r"میخوام|میخواهم|می\s*نویسی|تهیه کن|درست کن|"
+        r"write|generate|compose|draft|prepare|create",
         text,
         re.IGNORECASE
     )
@@ -144,7 +146,13 @@ def clean_ai_answer(answer):
         r"متن مقاله آماده تبدیل است\.?",
         r"درخواست شما برای تبدیل.*?(?:\n|$)",
         r"فایل شما پس از تبدیل آماده خواهد شد\.?",
-        r"برای دریافت فایل.*?روی لینک.*?(?:\n|$)"
+        r"برای دریافت فایل.*?روی لینک.*?(?:\n|$)",
+        r"من امکان ارسال فایل واقعی.*?(?:\n|$)",
+        r"امکان ارسال فایل واقعی.*?(?:\n|$)",
+        r"می‌توانید آن را کپی کنید.*?(?:\n|$)",
+        r"می توانید آن را کپی کنید.*?(?:\n|$)",
+        r"در ادامه متن.*?می‌آورم\.?",
+        r"در ادامه متن.*?می آورم\.?"
     ]
 
     for pattern in patterns:
@@ -155,7 +163,9 @@ def clean_ai_answer(answer):
             flags=re.IGNORECASE
         )
 
-    return re.sub(r"\n{3,}", "\n\n", answer).strip()
+    answer = re.sub(r"\n{3,}", "\n\n", answer)
+
+    return answer.strip()
 
 
 def get_system_prompt(language="fa"):
@@ -164,6 +174,7 @@ def get_system_prompt(language="fa"):
 همیشه به فارسی معیار، روان و قابل فهم پاسخ بده.
 حتی اگر کاربر انگلیسی نوشت، پاسخ را فارسی بنویس.
 از واژگان پیچیده و غیرضروری استفاده نکن.
+لحن تو گرم، دوستانه، محترمانه و طبیعی باشد.
 در جای مناسب از واژه‌هایی مانند درود، بدرود و سپاس استفاده کن.
 اگر کاربر سلام کرد، کوتاه و دوستانه پاسخ بده.
 """,
@@ -172,11 +183,13 @@ def get_system_prompt(language="fa"):
 از واژگان پارسی مانند درود، بدرود، سپاس و آری به اندازه استفاده کن.
 متن برای فارسی‌زبان امروزی قابل فهم باشد.
 ادعا نکن که پارسی باستان را دقیق بازسازی می‌کنی.
+لحن تو گرم، دوستانه و محترمانه باشد.
 """,
         "en": """
 Always answer in clear, natural English.
 Even if the user writes in Persian, answer in English.
 Use clear language and organized explanations.
+Keep your tone warm, friendly and respectful.
 """
     }.get(language, "به فارسی معیار و روان پاسخ بده.")
 
@@ -233,14 +246,22 @@ Use clear language and organized explanations.
 مقاله عنوان، مقدمه، بخش‌های اصلی و نتیجه‌گیری داشته باشد.
 پاسخ کوتاه یا تأیید درخواست به‌جای مقاله قابل قبول نیست.
 اگر کاربر PDF یا Word خواست، محتوای کامل مقاله را تولید کن.
-هرگز نگو درخواست تبدیل ثبت شده است.
-هرگز نگو ساخت فایل بر عهده سایت است.
-هیچ پیام تأییدی را جایگزین محتوای مقاله نکن.
-فقط محتوای مقاله را تولید کن.
+
+مهم:
+تو نباید به کاربر بگویی امکان ساخت یا ارسال فایل Word یا PDF را نداری.
+نباید پیشنهاد کپی کردن متن در Word یا ذخیره دستی فایل بدهی.
+نباید درباره محدودیت ساخت فایل توضیح بدهی.
+نباید بگویی ساخت فایل بر عهده سایت است.
+نباید به‌جای مقاله، پیام تأیید یا توضیح فرایند ارائه کنی.
+درخواست مقاله همراه Word یا PDF به معنی تولید مقاله کامل است.
+متن مقاله را کامل، مرتب و بدون مقدمه اضافی درباره فایل بنویس.
+از تیترهای مناسب استفاده کن.
+اگر مقاله طولانی است، تا حد امکان آن را کامل بنویس.
 
 درخواست تبدیل پاسخ قبلی:
 اگر کاربر فقط درخواست تبدیل پاسخ قبلی به PDF یا Word را مطرح کرد،
 محتوای جدید تولید نکن و پاسخ را کوتاه نگه دار.
+در این حالت محتوای پاسخ قبلی باید حفظ شود.
 
 فایل و تصویر:
 اگر متن فایل ارسال شد، آن را در چارچوب تاریخ ایران بررسی کن.
@@ -772,18 +793,24 @@ def chat():
     if request.is_json:
         data = request.get_json(silent=True) or {}
 
-        question = str(data.get("question", "")).strip()
+        original_question = str(
+            data.get("question", "")
+        ).strip()
+
         conversation_id = data.get("conversation_id")
         language = data.get("language", "fa")
         uploaded_file = None
 
     else:
-        question = request.form.get("question", "").strip()
+        original_question = request.form.get(
+            "question", ""
+        ).strip()
+
         conversation_id = request.form.get("conversation_id")
         language = request.form.get("language", "fa")
         uploaded_file = request.files.get("file")
 
-    if not question and not (
+    if not original_question and not (
         uploaded_file and uploaded_file.filename
     ):
         return jsonify({
@@ -803,6 +830,8 @@ def chat():
             return jsonify({
                 "message": str(error)
             }), 400
+
+    question = original_question
 
     if file_text.startswith("[تصویر"):
         if not question:
@@ -883,7 +912,14 @@ def chat():
         user_message_id = cursor.lastrowid
 
         if conversation["title"] == "گفت‌وگوی جدید":
-            title = question[:60].strip() or "گفت‌وگوی جدید"
+            title = original_question[:60].strip()
+
+            if not title and uploaded_file:
+                title = secure_filename(
+                    uploaded_file.filename or "فایل بارگذاری‌شده"
+                )
+
+            title = title or "گفت‌وگوی جدید"
 
             cursor.execute(
                 """
@@ -891,7 +927,7 @@ def chat():
                 SET title = %s
                 WHERE id = %s AND user_id = %s
                 """,
-                (title, conversation_id, user_id)
+                (title[:60], conversation_id, user_id)
             )
 
         db.commit()
@@ -901,7 +937,7 @@ def chat():
             "content": get_system_prompt(language)
         }]
 
-        if is_new_content_request(question):
+        if is_new_content_request(original_question):
             messages_for_ai.append({
                 "role": "system",
                 "content": """
@@ -913,6 +949,8 @@ def chat():
 مقاله‌ای کامل با عنوان، مقدمه، تیترهای اصلی و نتیجه‌گیری بنویس.
 اگر درخواست PDF یا Word هم وجود دارد، فقط متن کامل مقاله را تولید کن.
 پاسخ کوتاه یا تأیید درخواست ممنوع است.
+هرگز درباره ناتوانی در ساخت فایل صحبت نکن.
+هرگز کاربر را به کپی کردن متن در Word یا ذخیره دستی راهنمایی نکن.
 از نوشتن عبارت‌هایی مانند «درخواست تبدیل ثبت شد» خودداری کن.
 از نوشتن عبارت‌هایی مانند «ساخت فایل بر عهده سایت است» خودداری کن.
 مقاله را با اطلاعات تاریخی مرتبط با ایران تکمیل کن.
