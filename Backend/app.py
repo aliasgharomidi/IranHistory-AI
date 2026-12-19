@@ -938,8 +938,8 @@ def chat():
     def generate():
 
         answer_parts = []
-        max_continuations = 3
-        max_tokens_per_request = 30000
+        max_continuations = 5
+        max_tokens_per_request = 8000
 
         try:
 
