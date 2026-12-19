@@ -1,3 +1,4 @@
+
 const API = "https://iranhistory-ai.onrender.com";
 
 let currentConversationId = null;
@@ -117,6 +118,7 @@ const translations = {
     }
 };
 
+
 function initChat() {
 
     const messages = document.getElementById("messages");
@@ -172,6 +174,7 @@ function initChat() {
     const conversationNameInput = document.getElementById("conversationNameInput");
     const confirmChatName = document.getElementById("confirmChatName");
     const cancelChatName = document.getElementById("cancelChatName");
+
 
     function addThinkingStyles() {
 
@@ -239,6 +242,7 @@ function initChat() {
     }
 
     addThinkingStyles();
+
 
     async function translateTitles(titles, language) {
 
@@ -320,6 +324,7 @@ function initChat() {
         }
     }
 
+
     function showWelcome() {
 
         if (!messages) return;
@@ -341,6 +346,7 @@ function initChat() {
         messages.appendChild(welcome);
     }
 
+
     function addMessage(text, sender) {
 
         if (!messages) return null;
@@ -359,6 +365,7 @@ function initChat() {
 
         return message;
     }
+
 
     function addThinkingMessage() {
 
@@ -383,6 +390,7 @@ function initChat() {
 
         return message;
     }
+
 
     function typeMessage(element, text) {
 
@@ -431,6 +439,8 @@ function initChat() {
         });
     }
 
+
+    // تشخیص درخواست ساخت فایل و تشخیص درخواست تولید محتوای جدید
     function detectExportRequest(text) {
 
         if (!text) return null;
@@ -451,12 +461,17 @@ function initChat() {
 
         const format = hasPDF ? "pdf" : "docx";
 
-        const generationIntent = (
-            /مقاله|گزارش|تحقیق|انشا|متن|essay|article|report/i.test(normalized) &&
-            /بنویس|بنویسید|آماده\s*کن|تهیه\s*کن|درست\s*کن|بساز|ایجاد\s*کن|write|prepare|create|generate/i.test(normalized)
-        );
+        const hasContentType =
+            /مقاله|گزارش|تحقیق|انشا|متن|essay|article|report/i.test(normalized);
 
-        const exportIntent = /کن|کنید|تبدیل|بساز|بسازید|تهیه|درست|خروجی|دانلود|ذخیره|دریافت|export|convert|make|download|save/i.test(normalized);
+        const hasGenerationVerb =
+            /بنویس|بنویسید|بنویسم|آماده\s*کن|تهیه\s*کن|درست\s*کن|بساز|ایجاد\s*کن|تولید\s*کن|generate|write|prepare|create/i.test(normalized);
+
+        const generationIntent =
+            hasContentType && hasGenerationVerb;
+
+        const exportIntent =
+            /کن|کنید|تبدیل|بساز|بسازید|تهیه|درست|خروجی|دانلود|ذخیره|دریافت|export|convert|make|download|save/i.test(normalized);
 
         if (!exportIntent) {
             return null;
@@ -468,17 +483,20 @@ function initChat() {
         };
     }
 
+
+    // حذف دستور خروجی گرفتن از متن درخواست تولید مقاله
+    // فعل اصلی تولید مقاله حفظ می‌شود.
     function cleanGenerationRequest(text) {
 
-        let result = String(text || "");
+        let result = String(text || "").trim();
 
         result = result.replace(
-            /(?:و\s*)?(?:pdf|پی\s*دی\s*اف|word|docx|ورد|وُرد)\s*(?:کن|کنید|بساز|بسازید|تهیه\s*کن|درست\s*کن|آماده\s*کن)?/gi,
+            /\s*(?:و\s*)?(?:لطفاً\s*)?(?:فایل\s*)?(?:pdf|پی\s*دی\s*اف|word|docx|ورد|وُرد)\s*(?:رو|را)?\s*(?:کن|کنید|بساز|بسازید|تهیه\s*کن|درست\s*کن|آماده\s*کن|تبدیل\s*کن|دریافت\s*کن)?\s*$/i,
             ""
         );
 
         result = result.replace(
-            /(?:فایل|نسخه)\s*(?:pdf|پی\s*دی\s*اف|word|docx|ورد|وُرد)/gi,
+            /\s*(?:و\s*)?(?:به\s*)?(?:صورت|فرمت)\s*(?:pdf|پی\s*دی\s*اف|word|docx|ورد|وُرد)\s*$/i,
             ""
         );
 
@@ -493,7 +511,10 @@ function initChat() {
             "با عنوان و بخش‌بندی مناسب. پاسخ را فقط به معرفی کوتاه محدود نکن.";
     }
 
-    async function exportLastAnswer(format) {
+
+    // ساخت فایل از پاسخ مشخص‌شده
+    // fromSend برای زمانی است که این تابع از پایان ارسال پیام فراخوانی می‌شود.
+    async function exportLastAnswer(format, fromSend, messageId) {
 
         if (!currentConversationId) {
 
@@ -522,13 +543,20 @@ function initChat() {
             return;
         }
 
-        sendingMessage = true;
+        // در خروجی مستقل، وضعیت ارسال را خود تابع کنترل می‌کند.
+        // در خروجی پس از تولید مقاله، sendMessage مسئول کنترل وضعیت است.
+        if (!fromSend) {
 
-        if (sendButton) {
-            sendButton.disabled = true;
+            sendingMessage = true;
+
+            if (sendButton) {
+                sendButton.disabled = true;
+            }
         }
 
         const language = selectedLanguage;
+
+        const conversationForExport = currentConversationId;
 
         const loading = addMessage(
             translations[language].preparingFile,
@@ -537,17 +565,24 @@ function initChat() {
 
         try {
 
+            const exportData = {
+                conversation_id: conversationForExport,
+                format: format,
+                language: language
+            };
+
+            // شناسه پاسخ تازه‌تولیدشده برای جلوگیری از خروجی گرفتن پاسخ قبلی
+            if (messageId !== undefined && messageId !== null) {
+                exportData.message_id = messageId;
+            }
+
             const response = await fetch(API + "/export", {
                 method: "POST",
                 credentials: "include",
                 headers: {
                     "Content-Type": "application/json"
                 },
-                body: JSON.stringify({
-                    conversation_id: currentConversationId,
-                    format: format,
-                    language: language
-                })
+                body: JSON.stringify(exportData)
             });
 
             if (!response.ok) {
@@ -630,17 +665,21 @@ function initChat() {
 
         } finally {
 
-            sendingMessage = false;
+            if (!fromSend) {
 
-            if (sendButton) {
-                sendButton.disabled = false;
-            }
+                sendingMessage = false;
 
-            if (messageInput) {
-                messageInput.focus();
+                if (sendButton) {
+                    sendButton.disabled = false;
+                }
+
+                if (messageInput) {
+                    messageInput.focus();
+                }
             }
         }
     }
+
 
     function renderConversation() {
 
@@ -664,6 +703,7 @@ function initChat() {
 
         messages.scrollTop = messages.scrollHeight;
     }
+
 
     function applyLanguage(code) {
 
@@ -730,6 +770,7 @@ function initChat() {
         loadConversations();
     }
 
+
     function openNameModal() {
 
         conversationNameInput.value = "";
@@ -739,10 +780,12 @@ function initChat() {
         conversationNameInput.focus();
     }
 
+
     function closeNameModal() {
 
         modalOverlay.classList.remove("show");
     }
+
 
     if (languageButton && languageOptions) {
 
@@ -777,6 +820,7 @@ function initChat() {
 
         });
     }
+
 
     async function loadConversations() {
 
@@ -854,6 +898,7 @@ function initChat() {
         }
     }
 
+
     async function createConversation(customTitle, keepSelectedFile) {
 
         const response = await fetch(API + "/conversations", {
@@ -895,6 +940,7 @@ function initChat() {
         return currentConversationId;
     }
 
+
     async function confirmNewConversation() {
 
         if (sendingMessage) return;
@@ -925,6 +971,7 @@ function initChat() {
 
         }
     }
+
 
     confirmChatName.addEventListener(
         "click",
@@ -959,6 +1006,7 @@ function initChat() {
         }
 
     });
+
 
     async function openConversation(id) {
 
@@ -1018,6 +1066,7 @@ function initChat() {
         }
     }
 
+
     function clearSelectedFile() {
 
         selectedFile = null;
@@ -1051,6 +1100,7 @@ function initChat() {
         }
     }
 
+
     if (fileButton && fileInput) {
 
         fileButton.addEventListener("click", function() {
@@ -1060,6 +1110,7 @@ function initChat() {
         });
 
     }
+
 
     if (fileInput) {
 
@@ -1113,6 +1164,7 @@ function initChat() {
 
     }
 
+
     if (removeFile) {
 
         removeFile.addEventListener(
@@ -1121,6 +1173,7 @@ function initChat() {
         );
 
     }
+
 
     async function readChatResponse(response, onChunk) {
 
@@ -1205,6 +1258,7 @@ function initChat() {
                 return;
             }
 
+            // اطلاعات رویداد done از جمله message_id حفظ می‌شود.
             finalData = Object.assign(finalData, payload);
 
             if (payload.type === "error" || payload.error) {
@@ -1287,6 +1341,7 @@ function initChat() {
         return finalData;
     }
 
+
     async function sendMessage() {
 
         if (sendingMessage) return;
@@ -1311,17 +1366,19 @@ function initChat() {
 
                 if (exportRequest.generateFirst) {
 
+                    // اول مقاله تولید می‌شود و بعد از همان پاسخ خروجی می‌گیریم.
                     exportAfterAnswer = exportRequest.format;
 
                     question = cleanGenerationRequest(question);
 
                 } else {
 
+                    // فقط خروجی پاسخ قبلی؛ درخواست به AI ارسال نمی‌شود.
                     if (messageInput) {
                         messageInput.value = "";
                     }
 
-                    await exportLastAnswer(exportRequest.format);
+                    await exportLastAnswer(exportRequest.format, false, null);
 
                     return;
                 }
@@ -1469,7 +1526,12 @@ function initChat() {
 
             if (exportAfterAnswer) {
 
-                await exportLastAnswer(exportAfterAnswer);
+                // message_id پاسخ جدید به بک‌اند ارسال می‌شود.
+                await exportLastAnswer(
+                    exportAfterAnswer,
+                    true,
+                    data.message_id || null
+                );
 
             }
 
@@ -1514,6 +1576,7 @@ function initChat() {
         }
     }
 
+
     if (sendButton) {
 
         sendButton.addEventListener(
@@ -1522,6 +1585,7 @@ function initChat() {
         );
 
     }
+
 
     if (messageInput) {
 
@@ -1542,6 +1606,7 @@ function initChat() {
 
     }
 
+
     if (newChatButton) {
 
         newChatButton.addEventListener("click", function() {
@@ -1553,6 +1618,7 @@ function initChat() {
         });
 
     }
+
 
     if (sidebarToggle && sidebar) {
 
@@ -1600,6 +1666,7 @@ function initChat() {
 
     }
 
+
     if (accountButton && accountMenu) {
 
         accountButton.addEventListener("click", function(event) {
@@ -1611,6 +1678,7 @@ function initChat() {
         });
 
     }
+
 
     document.addEventListener("click", function(event) {
 
@@ -1625,6 +1693,7 @@ function initChat() {
         }
 
     });
+
 
     if (logoutButton) {
 
@@ -1660,6 +1729,7 @@ function initChat() {
         });
 
     }
+
 
     fetch(API + "/profile", {
         method: "GET",
@@ -1737,6 +1807,7 @@ function initChat() {
     });
 
 }
+
 
 if (document.readyState === "loading") {
 
