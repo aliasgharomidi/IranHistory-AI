@@ -1,4 +1,8 @@
+
 const API = "https://iranhistory-ai.onrender.com";
+
+// سرعت نمایش پاسخ بر اساس میلی‌ثانیه برای هر کلمه
+const TYPING_SPEED = 100;
 
 let currentConversationId = null;
 let selectedLanguage = localStorage.getItem("siteLanguage") || "fa";
@@ -11,8 +15,14 @@ let titleTranslationCache = {};
 let renderVersion = 0;
 let historyVersion = 0;
 
-// لینک فایل‌های ساخته‌شده در نشست فعلی
 let exportLinksByConversation = {};
+
+// متغیرهای نمایش کلمه‌به‌کلمه
+let typingQueue = [];
+let typingTimer = null;
+let typingElement = null;
+let queuedFullText = "";
+let typingResolvers = [];
 
 try {
     titleTranslationCache = JSON.parse(
@@ -153,6 +163,112 @@ function initChat() {
     const menuAvatarInitial = document.getElementById("menuAvatarInitial");
     const menuUsername = document.getElementById("menuUsername");
     const sidebarUsername = document.getElementById("sidebarUsername");
+
+
+    // -------------------------------
+    // سیستم نمایش کلمه‌به‌کلمه پاسخ
+    // -------------------------------
+
+    function resetTyping() {
+
+        if (typingTimer) {
+            clearTimeout(typingTimer);
+        }
+
+        typingQueue = [];
+        typingTimer = null;
+        typingElement = null;
+        queuedFullText = "";
+
+        typingResolvers.forEach(function(resolve) {
+            resolve();
+        });
+
+        typingResolvers = [];
+    }
+
+
+    function finishTyping() {
+
+        if (!typingQueue.length && !typingTimer) {
+            return Promise.resolve();
+        }
+
+        return new Promise(function(resolve) {
+            typingResolvers.push(resolve);
+        });
+    }
+
+
+    function runTypingQueue() {
+
+        if (!typingQueue.length) {
+
+            typingTimer = null;
+
+            const resolvers = typingResolvers.slice();
+            typingResolvers = [];
+
+            resolvers.forEach(function(resolve) {
+                resolve();
+            });
+
+            return;
+        }
+
+        const word = typingQueue.shift();
+
+        if (typingElement && typingElement.isConnected) {
+
+            typingElement.textContent += word;
+
+            if (messages) {
+                messages.scrollTop = messages.scrollHeight;
+            }
+        }
+
+        const isWhitespace = /^\s+$/.test(word);
+
+        typingTimer = setTimeout(
+            runTypingQueue,
+            isWhitespace ? 0 : TYPING_SPEED
+        );
+    }
+
+
+    function enqueueTyping(element, fullText) {
+
+        if (!element) return;
+
+        // اگر عنصر پاسخ عوض شده باشد، صف قبلی پاک می‌شود
+        if (typingElement !== element) {
+
+            resetTyping();
+
+            typingElement = element;
+            queuedFullText = "";
+        }
+
+        fullText = String(fullText || "");
+
+        // فقط بخش جدید پاسخ به صف اضافه می‌شود
+        if (fullText.length > queuedFullText.length) {
+
+            const newText = fullText.slice(
+                queuedFullText.length
+            );
+
+            queuedFullText = fullText;
+
+            const parts = newText.match(/\s+|[^\s]+/g) || [];
+
+            typingQueue.push(...parts);
+        }
+
+        if (!typingTimer) {
+            runTypingQueue();
+        }
+    }
 
 
     const modalOverlay = document.createElement("div");
@@ -379,7 +495,6 @@ function initChat() {
     }
 
 
-    // تشخیص پیام‌های تأییدی که نباید به فایل تبدیل شوند
     function isAcknowledgementMessage(text) {
 
         const value = String(text || "")
@@ -407,7 +522,6 @@ function initChat() {
     }
 
 
-    // انتخاب آخرین پاسخ واقعی و قابل تبدیل
     function findPreviousExportTarget() {
 
         for (
@@ -435,7 +549,6 @@ function initChat() {
     }
 
 
-    // تشخیص درخواست ساخت PDF یا Word
     function detectExportRequest(text) {
 
         if (!text) return null;
@@ -483,7 +596,6 @@ function initChat() {
     }
 
 
-    // ساخت پیام و لینک خروجی در صفحه
     function appendExportMessage(item) {
 
         const message = document.createElement("div");
@@ -524,7 +636,6 @@ function initChat() {
     }
 
 
-    // ساخت فایل از پیام مشخص‌شده با شناسه دقیق
     async function exportLastAnswer(format, fromSend, messageId) {
 
         if (
@@ -624,7 +735,6 @@ function initChat() {
                 ? "IranHistory-AI.pdf"
                 : "IranHistory-AI.docx";
 
-            // لینک خروجی به پیام‌های همین گفت‌وگو اضافه می‌شود
             const exportMessage = {
                 id: null,
                 sender: "assistant",
@@ -661,9 +771,6 @@ function initChat() {
                 loading.appendChild(document.createElement("br"));
                 loading.appendChild(link);
             }
-
-            // عمداً URL را بعد از کلیک حذف نمی‌کنیم؛
-            // چون ممکن است کاربر دوباره بخواهد فایل را دانلود کند.
 
         } catch (error) {
 
@@ -890,6 +997,8 @@ function initChat() {
             throw new Error("Conversation ID missing");
         }
 
+        resetTyping();
+
         currentRawMessages = [];
         renderVersion++;
 
@@ -950,6 +1059,8 @@ function initChat() {
 
     async function openConversation(id) {
 
+        resetTyping();
+
         currentConversationId = id;
         currentRawMessages = [];
 
@@ -986,7 +1097,6 @@ function initChat() {
                 };
             });
 
-            // لینک‌های خروجی همین گفت‌وگو را در نشست فعلی برمی‌گردانیم
             const savedExports =
                 exportLinksByConversation[String(id)] || [];
 
@@ -1245,7 +1355,6 @@ function initChat() {
             exportAfterAnswer = exportRequest.format;
             exportUsesNewAnswer = exportRequest.generateFirst;
 
-            // شناسه مقاله قبلی را پیش از ارسال دستور تبدیل ذخیره می‌کنیم
             if (!exportUsesNewAnswer) {
                 exportTargetMessageId = findPreviousExportTarget();
             }
@@ -1337,15 +1446,15 @@ function initChat() {
                         answerElement = addMessage("", "ai");
                     }
 
+                    // به‌جای نمایش یک‌باره، متن وارد صف تایپ می‌شود
                     if (answerElement) {
-                        answerElement.textContent = latestAnswer;
-                    }
-
-                    if (messages) {
-                        messages.scrollTop = messages.scrollHeight;
+                        enqueueTyping(answerElement, latestAnswer);
                     }
                 }
             );
+
+            // صبر می‌کنیم تا تمام کلمات در صفحه نمایش داده شوند
+            await finishTyping();
 
             if (
                 Number(conversationForRequest) !==
@@ -1385,12 +1494,10 @@ function initChat() {
 
                 if (exportUsesNewAnswer) {
 
-                    // مقاله تازه: شناسه پاسخ همین نوبت
                     targetMessageId = data.message_id;
 
                 } else {
 
-                    // تبدیل پاسخ قبلی: شناسه‌ای که پیش از ارسال ذخیره شد
                     targetMessageId = exportTargetMessageId;
                 }
 
