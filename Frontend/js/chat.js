@@ -1,4 +1,3 @@
-
 const API = "https://iranhistory-ai.onrender.com";
 const TYPING_SPEED = 100;
 const DB_NAME = "IranHistoryAI";
@@ -261,25 +260,42 @@ function initChat() {
         scrollDownButton.id = "scrollToBottom";
         scrollDownButton.className = "scroll-to-bottom";
         scrollDownButton.textContent = "↓";
-        scrollDownButton.style.display = "none";
+        document.body.appendChild(scrollDownButton);
+    } else if (scrollDownButton.parentElement !== document.body) {
         document.body.appendChild(scrollDownButton);
     }
 
-    scrollDownButton.style.position = "fixed";
-    scrollDownButton.style.left = "50%";
-    scrollDownButton.style.right = "auto";
-    scrollDownButton.style.transform = "translateX(-50%)";
+    scrollDownButton.style.setProperty("position", "fixed", "important");
+    scrollDownButton.style.setProperty("left", "50vw", "important");
+    scrollDownButton.style.setProperty("right", "auto", "important");
+    scrollDownButton.style.setProperty("margin-left", "0", "important");
+    scrollDownButton.style.setProperty("margin-right", "0", "important");
+    scrollDownButton.style.setProperty("transform", "translateX(-50%)", "important");
+    scrollDownButton.style.setProperty("z-index", "99999", "important");
+
+    function positionScrollButton() {
+        scrollDownButton.style.setProperty("left", "50vw", "important");
+        scrollDownButton.style.setProperty("right", "auto", "important");
+        scrollDownButton.style.setProperty("transform", "translateX(-50%)", "important");
+    }
+
+    window.addEventListener("resize", positionScrollButton);
+    positionScrollButton();
 
     function resetTyping() {
-        if (typingTimer) clearTimeout(typingTimer);
+        if (typingTimer) {
+            clearTimeout(typingTimer);
+        }
 
         typingQueue = [];
         typingTimer = null;
         typingElement = null;
         queuedFullText = "";
 
-        typingResolvers.forEach(resolve => resolve());
+        const resolvers = typingResolvers.slice();
         typingResolvers = [];
+
+        resolvers.forEach(resolve => resolve());
     }
 
     function finishTyping() {
@@ -338,7 +354,9 @@ function initChat() {
             typingQueue.push(...(newText.match(/\s+|[^\s]+/g) || []));
         }
 
-        if (!typingTimer) runTypingQueue();
+        if (!typingTimer) {
+            runTypingQueue();
+        }
     }
 
     const modalOverlay = document.createElement("div");
@@ -364,6 +382,7 @@ function initChat() {
     const cancelChatName = document.getElementById("cancelChatName");
 
     const extraStyles = document.createElement("style");
+
     extraStyles.textContent = `
         .thinking-indicator {
             display: inline-flex;
@@ -577,6 +596,7 @@ function initChat() {
         if (!messages) return null;
 
         const message = document.createElement("div");
+
         message.className = sender === "user"
             ? "message user-message"
             : "message ai-message";
@@ -787,6 +807,7 @@ function initChat() {
         }
 
         const data = await response.json();
+
         const messageList = Array.isArray(data)
             ? data
             : (data.messages || []);
@@ -818,7 +839,9 @@ function initChat() {
             .trim();
 
         const hasPDF = /\bpdf\b|پی\s*دی\s*اف/i.test(normalized);
-        const hasWord = /\bword\b|\bdocx\b|ورد|وُرد/i.test(normalized);
+
+        const hasWord =
+            /\bword\b|\bdocx\b|ورد|وُرد|ورود(?=\s*(کن|کنید|بساز|بسازید|تبدیل|تهیه|دانلود))/i.test(normalized);
 
         if (!hasPDF && !hasWord) return null;
 
@@ -945,6 +968,7 @@ function initChat() {
             }
 
             const fileURL = URL.createObjectURL(blob);
+
             const fileName = format === "pdf"
                 ? "IranHistory-AI.pdf"
                 : "IranHistory-AI.docx";
@@ -990,6 +1014,100 @@ function initChat() {
 
             console.log("Export error:", error);
         }
+    }
+
+    async function sendExportCommand(question, exportRequest) {
+        if (!question || !exportRequest) return;
+
+        if (!currentConversationId) {
+            try {
+                await createConversation("", true);
+            } catch (error) {
+                addMessage(translations[selectedLanguage].createError, "ai");
+                return;
+            }
+        }
+
+        const conversationId = currentConversationId;
+
+        const userMessage = {
+            id: null,
+            message: question,
+            sender: "user",
+            localRequestId: "export-" + Date.now()
+        };
+
+        currentRawMessages.push(userMessage);
+        renderConversation();
+
+        if (messageInput) {
+            messageInput.value = "";
+        }
+
+        let targetMessageId = null;
+
+        try {
+            targetMessageId = await findPreviousExportTarget(conversationId);
+        } catch (error) {
+            console.log("Find export target error:", error);
+        }
+
+        try {
+            const saveResponse = await fetch(API + "/messages", {
+                method: "POST",
+                credentials: "include",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    conversation_id: conversationId,
+                    message: question,
+                    sender: "user"
+                })
+            });
+
+            if (saveResponse.ok) {
+                const savedData = await saveResponse.json();
+
+                userMessage.id =
+                    savedData.message_id ||
+                    savedData.id ||
+                    null;
+            } else {
+                let errorData = {};
+
+                try {
+                    errorData = await saveResponse.json();
+                } catch (error) {}
+
+                console.log(
+                    "Saving export command failed:",
+                    errorData.message || errorData.error || saveResponse.status
+                );
+            }
+        } catch (error) {
+            console.log("Saving export command error:", error);
+        }
+
+        if (Number(conversationId) !== Number(currentConversationId)) {
+            return;
+        }
+
+        if (!targetMessageId) {
+            addMessage(
+                translations[selectedLanguage].exportNoAnswer,
+                "ai"
+            );
+            return;
+        }
+
+        await exportLastAnswer(
+            exportRequest.format,
+            true,
+            targetMessageId
+        );
+
+        loadConversations();
     }
 
     function renderConversation() {
@@ -1092,18 +1210,23 @@ function initChat() {
         const request = activeRequest;
 
         request.stopped = true;
+        activeRequest = null;
 
         const isCurrentConversation =
             Number(request.conversationId) === Number(currentConversationId);
 
         retryData = request.retryData;
-        retryRequestsByConversation[String(request.conversationId)] = request.retryData;
+
+        if (request.retryData) {
+            retryRequestsByConversation[String(request.conversationId)] =
+                request.retryData;
+        }
+
+        resetTyping();
 
         if (request.loading && request.loading.isConnected) {
             request.loading.remove();
         }
-
-        resetTyping();
 
         if (isCurrentConversation) {
             if (request.answerElement && request.answerElement.isConnected) {
@@ -1111,7 +1234,11 @@ function initChat() {
                     request.latestAnswer || translations[selectedLanguage].stopped;
 
                 request.answerElement.dataset.copyable = "true";
-                addRetryButton(request.answerElement, request.retryData);
+
+                addRetryButton(
+                    request.answerElement,
+                    request.retryData
+                );
             } else {
                 const stoppedMessage = addMessage(
                     request.latestAnswer || translations[selectedLanguage].stopped,
@@ -1123,7 +1250,6 @@ function initChat() {
             }
         }
 
-        activeRequest = null;
         updateSendButton();
 
         let cancelPromise = null;
@@ -1146,7 +1272,7 @@ function initChat() {
         request.controller.abort();
 
         if (cancelPromise) {
-            await cancelPromise;
+            cancelPromise.catch(() => {});
         }
     }
 
@@ -1185,6 +1311,7 @@ function initChat() {
             if (!response.ok) throw new Error("History error");
 
             const data = await response.json();
+
             const conversations = Array.isArray(data)
                 ? data
                 : (data.conversations || []);
@@ -1477,6 +1604,8 @@ function initChat() {
                 errorMessage = data.message || data.error || errorMessage;
             } catch (error) {}
 
+            checkAborted();
+
             throw new Error(errorMessage);
         }
 
@@ -1511,6 +1640,7 @@ function initChat() {
             checkAborted();
 
             const lines = eventText.split(/\r?\n/);
+
             const dataLines = lines.filter(line =>
                 line.indexOf("data:") === 0
             );
@@ -1596,6 +1726,7 @@ function initChat() {
                 for (const eventText of events) {
                     checkAborted();
                     processEvent(eventText);
+                    checkAborted();
                 }
             }
         } catch (error) {
@@ -1649,45 +1780,7 @@ function initChat() {
             : null;
 
         if (exportRequest && !exportRequest.generateFirst) {
-            if (messageInput) {
-                messageInput.value = "";
-            }
-
-            if (!currentConversationId) {
-                addMessage(
-                    translations[selectedLanguage].exportNoAnswer,
-                    "ai"
-                );
-                return;
-            }
-
-            try {
-                const targetMessageId = await findPreviousExportTarget(
-                    currentConversationId
-                );
-
-                if (!targetMessageId) {
-                    addMessage(
-                        translations[selectedLanguage].exportNoAnswer,
-                        "ai"
-                    );
-                    return;
-                }
-
-                await exportLastAnswer(
-                    exportRequest.format,
-                    true,
-                    targetMessageId
-                );
-            } catch (error) {
-                console.log("Export request error:", error);
-                addMessage(
-                    error.message || translations[selectedLanguage].exportError,
-                    "ai",
-                    false
-                );
-            }
-
+            await sendExportCommand(originalQuestion, exportRequest);
             return;
         }
 
@@ -1806,14 +1899,24 @@ function initChat() {
                 signal: request.controller.signal
             });
 
-            if (activeRequest !== request || request.stopped) {
+            if (
+                activeRequest !== request ||
+                request.stopped ||
+                request.controller.signal.aborted
+            ) {
                 throw new DOMException("Aborted", "AbortError");
             }
 
             const data = await readChatResponse(
                 response,
                 answer => {
-                    if (activeRequest !== request || request.stopped) return;
+                    if (
+                        activeRequest !== request ||
+                        request.stopped ||
+                        request.controller.signal.aborted
+                    ) {
+                        return;
+                    }
 
                     request.latestAnswer = answer;
                     request.retryData.latestAnswer = answer;
@@ -1832,10 +1935,17 @@ function initChat() {
                 },
                 request.controller.signal,
                 payload => {
-                    if (activeRequest !== request || request.stopped) return;
+                    if (
+                        activeRequest !== request ||
+                        request.stopped ||
+                        request.controller.signal.aborted
+                    ) {
+                        return;
+                    }
 
                     if (payload.type === "start") {
                         requestData.userMessageId = payload.user_message_id;
+
                         requestData.generationId =
                             payload.generation_id || generationId;
 
@@ -1844,11 +1954,23 @@ function initChat() {
                 }
             );
 
-            if (activeRequest !== request || request.stopped) return;
+            if (
+                activeRequest !== request ||
+                request.stopped ||
+                request.controller.signal.aborted
+            ) {
+                return;
+            }
 
             await finishTyping();
 
-            if (activeRequest !== request || request.stopped) return;
+            if (
+                activeRequest !== request ||
+                request.stopped ||
+                request.controller.signal.aborted
+            ) {
+                return;
+            }
 
             if (
                 Number(conversationForRequest) !== Number(currentConversationId)
@@ -1885,6 +2007,14 @@ function initChat() {
 
             renderConversation();
             await loadConversations();
+
+            if (
+                activeRequest !== request ||
+                request.stopped ||
+                request.controller.signal.aborted
+            ) {
+                return;
+            }
 
             if (exportAfterAnswer) {
                 const targetMessageId = exportUsesNewAnswer
@@ -2019,6 +2149,8 @@ function initChat() {
         sidebarToggle.addEventListener("click", event => {
             event.stopPropagation();
             sidebar.classList.toggle("hidden");
+
+            positionScrollButton();
         });
 
         document.addEventListener("click", event => {
@@ -2031,6 +2163,7 @@ function initChat() {
                     !sidebar.classList.contains("hidden")
                 ) {
                     sidebar.classList.add("hidden");
+                    positionScrollButton();
                 }
             }
         });
@@ -2038,6 +2171,7 @@ function initChat() {
         document.addEventListener("keydown", event => {
             if (event.key === "Escape" && window.innerWidth <= 1024) {
                 sidebar.classList.add("hidden");
+                positionScrollButton();
             }
         });
     }
