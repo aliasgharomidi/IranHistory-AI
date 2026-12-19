@@ -1,4 +1,3 @@
-
 import os
 import json
 import io
@@ -804,6 +803,7 @@ def chat():
 
                 if content:
                     answer_parts.append(content)
+
                     yield sse_event({
                         "type": "chunk",
                         "content": content
@@ -813,6 +813,7 @@ def chat():
 
             if not answer:
                 answer = "پاسخی از سرویس هوش مصنوعی دریافت نشد."
+
                 yield sse_event({
                     "type": "chunk",
                     "content": answer
@@ -905,9 +906,8 @@ def set_run_rtl(run):
 
     run.font.name = "Vazirmatn"
 
-    run_properties = run._element.get_or_add_rPr()
-
     fonts = run_properties.rFonts
+
     if fonts is None:
         fonts = OxmlElement("w:rFonts")
         run_properties.append(fonts)
@@ -1199,19 +1199,31 @@ def export_document():
             clean_line = clean_line[2:]
             is_heading = True
 
-        clean_line = re.sub(
-            r"\*\*(.*?)\*\*",
-            r"<b>\1</b>",
-            clean_line
-        )
+        parts = re.split(r"(\*\*.*?\*\*)", clean_line)
+        formatted_line = ""
 
-        safe_line = escape(clean_line)
-        safe_line = safe_line.replace("&lt;b&gt;", "<b>")
-        safe_line = safe_line.replace("&lt;/b&gt;", "</b>")
+        for part in parts:
+            if not part:
+                continue
+
+            is_bold = (
+                part.startswith("**")
+                and part.endswith("**")
+            )
+
+            if is_bold:
+                part_text = part[2:-2]
+                formatted_line += (
+                    "<b>"
+                    + escape(prepare_rtl(part_text))
+                    + "</b>"
+                )
+            else:
+                formatted_line += escape(prepare_rtl(part))
 
         story.append(
             Paragraph(
-                escape(prepare_rtl(clean_line)),
+                formatted_line,
                 heading_style if is_heading else body_style
             )
         )
