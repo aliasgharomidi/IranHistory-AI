@@ -104,7 +104,58 @@ def get_language_name(language):
     return languages.get(language, "فارسی معیار")
 
 
+def is_new_content_request(question):
+    """
+    تشخیص درخواست تولید مقاله، تحقیق یا گزارش جدید.
+    درخواست‌هایی مانند «مقاله درباره کوروش بنویس و PDF کن»
+    باید به‌عنوان تولید محتوای جدید شناخته شوند.
+    """
+
+    if not question:
+        return False
+
+    text = question.lower()
+
+    text = (
+        text.replace("ي", "ی")
+        .replace("ك", "ک")
+        .replace("‌", " ")
+    )
+
+    content_pattern = (
+        r"مقاله|تحقیق|گزارش|انشا|"
+        r"essay|article|report"
+    )
+
+    generation_pattern = (
+        r"بنویس|بنویسید|بنویسم|"
+        r"نگارش\s*کن|نگارش\s*کنید|"
+        r"تألیف\s*کن|تالیف\s*کن|"
+        r"تولید\s*کن|تولید\s*کنید|"
+        r"ایجاد\s*کن|ایجاد\s*کنید|"
+        r"آماده\s*کن|آماده\s*کنید|"
+        r"تهیه\s*کن|تهیه\s*کنید|"
+        r"بساز|بسازید|"
+        r"write|generate|compose|draft|prepare|create"
+    )
+
+    has_content = re.search(
+        content_pattern,
+        text,
+        re.IGNORECASE
+    ) is not None
+
+    has_generation = re.search(
+        generation_pattern,
+        text,
+        re.IGNORECASE
+    ) is not None
+
+    return has_content and has_generation
+
+
 def get_system_prompt(language="fa"):
+
     language_instruction = {
         "fa": """
 همیشه به فارسی معیار، روان و قابل فهم پاسخ بده.
@@ -113,12 +164,14 @@ def get_system_prompt(language="fa"):
 در جای مناسب از واژه‌هایی مانند درود، بدرود و سپاس استفاده کن.
 اگر کاربر سلام کرد، کوتاه و دوستانه پاسخ بده.
 """,
+
         "parsi": """
 به پارسی ادبی و کهن‌گرا پاسخ بده.
 از واژگان پارسی مانند درود، بدرود، سپاس و آری به اندازه استفاده کن.
 متن برای فارسی‌زبان امروزی قابل فهم باشد.
 ادعا نکن که پارسی باستان را دقیق بازسازی می‌کنی.
 """,
+
         "en": """
 Always answer in clear, natural English.
 Even if the user writes in Persian, answer in English.
@@ -181,6 +234,32 @@ Use clear language and organized explanations.
 افسانه را به‌عنوان واقعیت قطعی معرفی نکن.
 اطلاعات، تاریخ‌ها، منابع یا نقل‌قول ساختگی ارائه نکن.
 اگر مطمئن نیستی، صادقانه بیان کن.
+
+درخواست تولید مقاله و فایل:
+اگر کاربر درخواست نوشتن مقاله، تحقیق، گزارش یا متن کامل کرد،
+حتی اگر هم‌زمان درخواست PDF یا Word داشت، مستقیماً محتوای کامل را تولید کن.
+
+قوانین:
+- درباره موضوع، تعداد کلمات یا سطح مقاله سؤال نپرس.
+- اگر جزئیات مشخص نشده بود، خودت انتخاب منطقی انجام بده.
+- مقاله را با عنوان، مقدمه، بخش‌های اصلی و نتیجه‌گیری بنویس.
+- مقاله باید کامل، مفصل و متناسب با موضوع باشد.
+- پاسخ چندخطی یا یک تأیید کوتاه به‌جای مقاله قابل قبول نیست.
+- درخواست PDF یا Word را دلیل ناتوانی در تولید مقاله ندان.
+- هرگز نگو امکان ساخت PDF یا Word وجود ندارد.
+- درباره فرایند ساخت فایل توضیح نده.
+- پیشنهاد نکن کاربر متن را در Word کپی کند.
+- فقط محتوای مقاله را تولید کن؛ ساخت فایل بر عهده سامانه سایت است.
+- اگر موضوع مقاله مشخص است، بدون سؤال اضافه درباره همان موضوع بنویس.
+- از نوشتن جمله‌هایی مانند «لطفاً موضوع مقاله را مشخص کنید» خودداری کن.
+- اگر کاربر مقاله‌ای درباره یک شخصیت تاریخی خواست،
+  مقاله را با اطلاعات تاریخی مرتبط و ساختار مناسب بنویس.
+
+درخواست تبدیل پاسخ قبلی:
+اگر کاربر فقط درخواست تبدیل پاسخ قبلی به PDF یا Word را مطرح کرد،
+محتوای جدید تولید نکن و پاسخ را کوتاه نگه دار.
+در این حالت، سامانه سایت محتوای پیام قبلی را برای ساخت فایل انتخاب می‌کند.
+پاسخ تأییدی خودت را به‌عنوان محتوای مقاله معرفی نکن.
 
 فایل و تصویر:
 اگر متن فایل ارسال شد، آن را در چارچوب تاریخ ایران بررسی کن.
@@ -259,11 +338,13 @@ def get_user_conversation(cursor, conversation_id, user_id):
         """,
         (conversation_id, user_id)
     )
+
     return cursor.fetchone()
 
 
 @app.route("/register", methods=["POST"])
 def register():
+
     data = request.get_json(silent=True) or {}
 
     fullname = data.get("fullname")
@@ -303,6 +384,7 @@ def register():
 
     except Exception:
         db.rollback()
+
         return jsonify({
             "message": "نام کاربری یا ایمیل قبلاً ثبت شده است."
         }), 400
@@ -314,6 +396,7 @@ def register():
 
 @app.route("/login", methods=["POST"])
 def login():
+
     data = request.get_json(silent=True) or {}
 
     username = data.get("username")
@@ -336,6 +419,7 @@ def login():
             """,
             (username, username)
         )
+
         user = cursor.fetchone()
 
     finally:
@@ -343,6 +427,7 @@ def login():
         db.close()
 
     if user and check_password_hash(user["password"], password):
+
         session.clear()
         session["user_id"] = user["id"]
 
@@ -359,14 +444,21 @@ def login():
 
 @app.route("/logout", methods=["POST"])
 def logout():
+
     session.clear()
-    return jsonify({"message": "با موفقیت خارج شدید."})
+
+    return jsonify({
+        "message": "با موفقیت خارج شدید."
+    })
 
 
 @app.route("/profile", methods=["GET"])
 def profile():
+
     if "user_id" not in session:
-        return jsonify({"message": "ابتدا وارد حساب شوید."}), 401
+        return jsonify({
+            "message": "ابتدا وارد حساب شوید."
+        }), 401
 
     db = connect_db()
     cursor = db.cursor(dictionary=True)
@@ -380,10 +472,13 @@ def profile():
             """,
             (session["user_id"],)
         )
+
         user = cursor.fetchone()
 
         if not user:
-            return jsonify({"message": "کاربر پیدا نشد."}), 404
+            return jsonify({
+                "message": "کاربر پیدا نشد."
+            }), 404
 
         return jsonify(user)
 
@@ -394,8 +489,11 @@ def profile():
 
 @app.route("/profile", methods=["PUT"])
 def update_profile():
+
     if "user_id" not in session:
-        return jsonify({"message": "ابتدا وارد حساب شوید."}), 401
+        return jsonify({
+            "message": "ابتدا وارد حساب شوید."
+        }), 401
 
     data = request.get_json(silent=True) or {}
 
@@ -404,7 +502,9 @@ def update_profile():
     email = data.get("email")
 
     if not fullname or not username or not email:
-        return jsonify({"message": "تمام فیلدها الزامی هستند."}), 400
+        return jsonify({
+            "message": "تمام فیلدها الزامی هستند."
+        }), 400
 
     db = connect_db()
     cursor = db.cursor()
@@ -420,10 +520,14 @@ def update_profile():
         )
 
         db.commit()
-        return jsonify({"message": "اطلاعات حساب به‌روزرسانی شد."})
+
+        return jsonify({
+            "message": "اطلاعات حساب به‌روزرسانی شد."
+        })
 
     except Exception:
         db.rollback()
+
         return jsonify({
             "message": "نام کاربری یا ایمیل تکراری است."
         }), 400
@@ -435,8 +539,11 @@ def update_profile():
 
 @app.route("/change-password", methods=["PUT"])
 def change_password():
+
     if "user_id" not in session:
-        return jsonify({"message": "ابتدا وارد حساب شوید."}), 401
+        return jsonify({
+            "message": "ابتدا وارد حساب شوید."
+        }), 401
 
     data = request.get_json(silent=True) or {}
 
@@ -444,7 +551,9 @@ def change_password():
     new_password = data.get("new_password")
 
     if not old_password or not new_password:
-        return jsonify({"message": "تمام فیلدها الزامی هستند."}), 400
+        return jsonify({
+            "message": "تمام فیلدها الزامی هستند."
+        }), 400
 
     if len(new_password) < 8:
         return jsonify({
@@ -459,6 +568,7 @@ def change_password():
             "SELECT password FROM users WHERE id = %s",
             (session["user_id"],)
         )
+
         user = cursor.fetchone()
 
         if not user or not check_password_hash(
@@ -477,7 +587,10 @@ def change_password():
         )
 
         db.commit()
-        return jsonify({"message": "رمز عبور تغییر کرد."})
+
+        return jsonify({
+            "message": "رمز عبور تغییر کرد."
+        })
 
     finally:
         cursor.close()
@@ -486,10 +599,14 @@ def change_password():
 
 @app.route("/conversations", methods=["POST"])
 def create_conversation():
+
     if "user_id" not in session:
-        return jsonify({"message": "ابتدا وارد حساب شوید."}), 401
+        return jsonify({
+            "message": "ابتدا وارد حساب شوید."
+        }), 401
 
     data = request.get_json(silent=True) or {}
+
     title = data.get("title", "گفت‌وگوی جدید")
 
     if not isinstance(title, str):
@@ -519,7 +636,10 @@ def create_conversation():
 
     except Exception:
         db.rollback()
-        return jsonify({"message": "ساخت گفت‌وگو ناموفق بود."}), 500
+
+        return jsonify({
+            "message": "ساخت گفت‌وگو ناموفق بود."
+        }), 500
 
     finally:
         cursor.close()
@@ -528,8 +648,11 @@ def create_conversation():
 
 @app.route("/conversations", methods=["GET"])
 def get_conversations():
+
     if "user_id" not in session:
-        return jsonify({"message": "ابتدا وارد حساب شوید."}), 401
+        return jsonify({
+            "message": "ابتدا وارد حساب شوید."
+        }), 401
 
     db = connect_db()
     cursor = db.cursor(dictionary=True)
@@ -559,8 +682,11 @@ def get_conversations():
 
 @app.route("/messages/<int:conversation_id>", methods=["GET"])
 def get_messages(conversation_id):
+
     if "user_id" not in session:
-        return jsonify({"message": "ابتدا وارد حساب شوید."}), 401
+        return jsonify({
+            "message": "ابتدا وارد حساب شوید."
+        }), 401
 
     db = connect_db()
     cursor = db.cursor(dictionary=True)
@@ -573,7 +699,9 @@ def get_messages(conversation_id):
         )
 
         if not conversation:
-            return jsonify({"message": "گفت‌وگو پیدا نشد."}), 404
+            return jsonify({
+                "message": "گفت‌وگو پیدا نشد."
+            }), 404
 
         cursor.execute(
             """
@@ -599,8 +727,11 @@ def get_messages(conversation_id):
 
 @app.route("/messages", methods=["POST"])
 def save_message():
+
     if "user_id" not in session:
-        return jsonify({"message": "ابتدا وارد حساب شوید."}), 401
+        return jsonify({
+            "message": "ابتدا وارد حساب شوید."
+        }), 401
 
     data = request.get_json(silent=True) or {}
 
@@ -613,7 +744,9 @@ def save_message():
         or sender not in ["user", "assistant"]
         or not message
     ):
-        return jsonify({"message": "اطلاعات پیام ناقص است."}), 400
+        return jsonify({
+            "message": "اطلاعات پیام ناقص است."
+        }), 400
 
     db = connect_db()
     cursor = db.cursor()
@@ -626,7 +759,9 @@ def save_message():
         )
 
         if not conversation:
-            return jsonify({"message": "گفت‌وگو پیدا نشد."}), 404
+            return jsonify({
+                "message": "گفت‌وگو پیدا نشد."
+            }), 404
 
         cursor.execute(
             """
@@ -637,7 +772,10 @@ def save_message():
         )
 
         db.commit()
-        return jsonify({"message": "پیام ذخیره شد."})
+
+        return jsonify({
+            "message": "پیام ذخیره شد."
+        })
 
     finally:
         cursor.close()
@@ -646,19 +784,25 @@ def save_message():
 
 @app.route("/chat", methods=["POST"])
 def chat():
+
     if "user_id" not in session:
-        return jsonify({"message": "ابتدا وارد حساب شوید."}), 401
+        return jsonify({
+            "message": "ابتدا وارد حساب شوید."
+        }), 401
 
     user_id = session["user_id"]
 
     if request.is_json:
+
         data = request.get_json(silent=True) or {}
+
         question = str(data.get("question", "")).strip()
         conversation_id = data.get("conversation_id")
         language = data.get("language", "fa")
         uploaded_file = None
 
     else:
+
         question = request.form.get("question", "").strip()
         conversation_id = request.form.get("conversation_id")
         language = request.form.get("language", "fa")
@@ -677,33 +821,44 @@ def chat():
     file_text = ""
 
     if uploaded_file and uploaded_file.filename:
+
         try:
             file_text = extract_file_text(uploaded_file)
+
         except ValueError as error:
-            return jsonify({"message": str(error)}), 400
+            return jsonify({
+                "message": str(error)
+            }), 400
 
     if file_text.startswith("[تصویر"):
+
         if not question:
             question = (
                 "کاربر یک تصویر ارسال کرده است. "
                 "توضیح بده که تحلیل تصویر در این نسخه فعال نیست."
             )
+
         question += "\n\n" + file_text
 
     elif file_text:
+
         if not question:
             question = "لطفاً محتوای فایل بارگذاری‌شده را بررسی کن."
+
         question += "\n\nمحتوای فایل:\n" + file_text
 
     db = connect_db()
     cursor = db.cursor(dictionary=True)
 
     try:
+
         conversation = None
 
         if conversation_id:
+
             try:
                 conversation_id = int(conversation_id)
+
             except (ValueError, TypeError):
                 return jsonify({
                     "message": "شناسه گفت‌وگو نامعتبر است."
@@ -716,9 +871,12 @@ def chat():
             )
 
             if not conversation:
-                return jsonify({"message": "گفت‌وگو پیدا نشد."}), 404
+                return jsonify({
+                    "message": "گفت‌وگو پیدا نشد."
+                }), 404
 
         else:
+
             cursor.execute(
                 """
                 INSERT INTO conversations (user_id, title)
@@ -752,7 +910,32 @@ def chat():
             "content": get_system_prompt(language)
         }]
 
+        # دستور ویژه برای تولید مقاله و تحقیق جدید
+        if is_new_content_request(question):
+
+            messages_for_ai.append({
+                "role": "system",
+                "content": """
+این درخواست، تولید محتوای جدید است.
+
+کاربر مقاله، تحقیق، گزارش یا متن کامل می‌خواهد.
+باید همین حالا محتوای کامل را تولید کنی.
+
+قوانین:
+1. هیچ سؤال تکمیلی نپرس.
+2. اگر موضوع مشخص است، مستقیماً درباره همان موضوع بنویس.
+3. اگر تعداد کلمات مشخص نشده، مقاله‌ای مفصل و کامل تولید کن.
+4. عنوان، مقدمه، تیترهای اصلی و نتیجه‌گیری داشته باش.
+5. از پاسخ کوتاه یا تأیید درخواست خودداری کن.
+6. درباره قابلیت ساخت PDF یا Word توضیح نده.
+7. اگر کاربر PDF یا Word خواسته، فقط متن کامل مقاله را تولید کن.
+8. جمله‌هایی مانند «آیا می‌خواهید مقاله را شروع کنم؟» ننویس.
+9. مقاله را با اطلاعات مرتبط با تاریخ ایران تکمیل کن.
+"""
+            })
+
         for item in history[-12:]:
+
             role = (
                 "assistant"
                 if item["sender"] == "assistant"
@@ -772,8 +955,13 @@ def chat():
         conversation_title = conversation["title"]
 
     except Exception as error:
+
         db.rollback()
-        app.logger.exception("Preparing chat failed: %s", error)
+
+        app.logger.exception(
+            "Preparing chat failed: %s",
+            error
+        )
 
         return jsonify({
             "message": "در آماده‌سازی گفت‌وگو مشکلی پیش آمد."
@@ -785,9 +973,11 @@ def chat():
 
     @stream_with_context
     def generate():
+
         answer_parts = []
 
         try:
+
             ai_stream = client.chat.completions.create(
                 model="deepseek-chat",
                 messages=messages_for_ai,
@@ -797,12 +987,14 @@ def chat():
             )
 
             for chunk in ai_stream:
+
                 if not chunk.choices:
                     continue
 
                 content = chunk.choices[0].delta.content
 
                 if content:
+
                     answer_parts.append(content)
 
                     yield sse_event({
@@ -813,6 +1005,7 @@ def chat():
             answer = "".join(answer_parts).strip()
 
             if not answer:
+
                 answer = "پاسخی از سرویس هوش مصنوعی دریافت نشد."
 
                 yield sse_event({
@@ -824,6 +1017,7 @@ def chat():
             save_cursor = save_db.cursor()
 
             try:
+
                 save_cursor.execute(
                     """
                     INSERT INTO messages
@@ -845,6 +1039,7 @@ def chat():
                 assistant_message_id = save_cursor.lastrowid
 
                 if conversation_title == "گفت‌وگوی جدید":
+
                     title = question[:60]
 
                     save_cursor.execute(
@@ -866,6 +1061,7 @@ def chat():
                 save_cursor.close()
                 save_db.close()
 
+            # ارسال شناسه دقیق پاسخ ذخیره‌شده به فرانت‌اند
             yield sse_event({
                 "type": "done",
                 "conversation_id": conversation_id,
@@ -873,7 +1069,11 @@ def chat():
             })
 
         except Exception as error:
-            app.logger.exception("AI streaming failed: %s", error)
+
+            app.logger.exception(
+                "AI streaming failed: %s",
+                error
+            )
 
             yield sse_event({
                 "type": "error",
@@ -895,7 +1095,9 @@ def chat():
 
 
 def set_paragraph_rtl(paragraph):
+
     paragraph.alignment = 2
+
     paragraph_properties = paragraph._p.get_or_add_pPr()
 
     bidi = OxmlElement("w:bidi")
@@ -903,6 +1105,7 @@ def set_paragraph_rtl(paragraph):
 
 
 def set_run_rtl(run):
+
     run_properties = run._element.get_or_add_rPr()
 
     rtl = OxmlElement("w:rtl")
@@ -923,6 +1126,7 @@ def set_run_rtl(run):
 
 
 def add_formatted_docx_line(document, line):
+
     line = line.rstrip()
 
     if not line.strip():
@@ -935,50 +1139,65 @@ def add_formatted_docx_line(document, line):
     if line.startswith("### "):
         heading_level = 3
         clean_line = line[4:]
+
     elif line.startswith("## "):
         heading_level = 2
         clean_line = line[3:]
+
     elif line.startswith("# "):
         heading_level = 1
         clean_line = line[2:]
 
     if heading_level:
+
         paragraph = document.add_paragraph()
         set_paragraph_rtl(paragraph)
 
         run = paragraph.add_run(clean_line)
         run.bold = True
         run.font.size = Pt(16 if heading_level == 1 else 14)
+
         set_run_rtl(run)
         return
 
     paragraph = document.add_paragraph()
+
     set_paragraph_rtl(paragraph)
+
     paragraph.paragraph_format.space_after = Pt(8)
     paragraph.paragraph_format.line_spacing = 1.35
 
     parts = re.split(r"(\*\*.*?\*\*)", clean_line)
 
     for part in parts:
+
         if not part:
             continue
 
-        is_bold = part.startswith("**") and part.endswith("**")
+        is_bold = (
+            part.startswith("**")
+            and part.endswith("**")
+        )
+
         text = part[2:-2] if is_bold else part
 
         run = paragraph.add_run(text)
         run.bold = is_bold
         run.font.size = Pt(12)
+
         set_run_rtl(run)
 
 
 def prepare_rtl(text):
+
     reshaped = arabic_reshaper.reshape(text)
+
     return get_display(reshaped)
 
 
 @app.route("/export", methods=["POST"])
 def export_document():
+
     if "user_id" not in session:
         return jsonify({
             "message": "ابتدا وارد حساب شوید."
@@ -1002,8 +1221,9 @@ def export_document():
             "message": "گفت‌وگویی برای خروجی گرفتن انتخاب نشده است."
         }), 400
 
-    # شناسه پیام الزامی است؛ انتخاب خودکار آخرین پاسخ ممنوع است.
+    # شناسه پاسخ الزامی است؛ انتخاب خودکار آخرین پاسخ ممنوع است.
     if message_id is None or str(message_id).strip() == "":
+
         return jsonify({
             "message": (
                 "شناسه پاسخ برای ساخت فایل ارسال نشده است. "
@@ -1012,6 +1232,7 @@ def export_document():
         }), 400
 
     try:
+
         conversation_id = int(conversation_id)
         message_id = int(message_id)
 
@@ -1019,6 +1240,7 @@ def export_document():
             raise ValueError("شناسه باید مثبت باشد.")
 
     except (ValueError, TypeError):
+
         return jsonify({
             "message": "شناسه گفت‌وگو یا پاسخ نامعتبر است."
         }), 400
@@ -1030,6 +1252,7 @@ def export_document():
     cursor = db.cursor(dictionary=True)
 
     try:
+
         conversation = get_user_conversation(
             cursor,
             conversation_id,
@@ -1037,11 +1260,12 @@ def export_document():
         )
 
         if not conversation:
+
             return jsonify({
                 "message": "گفت‌وگو پیدا نشد یا دسترسی ندارید."
             }), 404
 
-        # فقط همان پیام مشخص‌شده از همان گفت‌وگو قابل خروجی گرفتن است.
+        # فقط همان پاسخ مشخص‌شده از همان گفت‌وگو انتخاب می‌شود.
         cursor.execute(
             """
             SELECT id, message
@@ -1057,6 +1281,7 @@ def export_document():
         selected_message = cursor.fetchone()
 
         if not selected_message:
+
             return jsonify({
                 "message": (
                     "پاسخ انتخاب‌شده پیدا نشد. "
@@ -1067,6 +1292,7 @@ def export_document():
         content = selected_message["message"]
 
         if not content or not content.strip():
+
             return jsonify({
                 "message": "محتوای پاسخ برای خروجی گرفتن خالی است."
             }), 400
@@ -1074,7 +1300,11 @@ def export_document():
         content = content.strip()
 
     except Exception:
-        app.logger.exception("Export content lookup failed")
+
+        app.logger.exception(
+            "Export content lookup failed"
+        )
+
         return jsonify({
             "message": "دریافت پاسخ گفت‌وگو برای خروجی با مشکل مواجه شد."
         }), 500
@@ -1085,31 +1315,42 @@ def export_document():
 
     title = str(title).strip()[:150] or "گزارش تاریخ ایران"
 
+    # -------------------------
+    # ساخت فایل Word
+    # -------------------------
+
     if file_format == "docx":
+
         document = Document()
 
         section = document.sections[0]
+
         section.top_margin = Cm(2)
         section.bottom_margin = Cm(2)
         section.left_margin = Cm(2)
         section.right_margin = Cm(2)
 
         normal_style = document.styles["Normal"]
+
         normal_style.font.name = "Vazirmatn"
         normal_style.font.size = Pt(12)
 
         heading = document.add_paragraph()
+
         set_paragraph_rtl(heading)
 
         title_run = heading.add_run(title)
+
         title_run.bold = True
         title_run.font.size = Pt(20)
+
         set_run_rtl(title_run)
 
         for line in content.splitlines():
             add_formatted_docx_line(document, line)
 
         output = io.BytesIO()
+
         document.save(output)
         output.seek(0)
 
@@ -1123,6 +1364,10 @@ def export_document():
             )
         )
 
+    # -------------------------
+    # ساخت فایل PDF
+    # -------------------------
+
     output = io.BytesIO()
 
     font_path = os.getenv(
@@ -1135,6 +1380,7 @@ def export_document():
     )
 
     if not os.path.exists(font_path):
+
         return jsonify({
             "message": (
                 "فونت فارسی PDF پیدا نشد. "
@@ -1144,12 +1390,19 @@ def export_document():
         }), 500
 
     try:
+
         if "Vazirmatn" not in pdfmetrics.getRegisteredFontNames():
+
             pdfmetrics.registerFont(
                 TTFont("Vazirmatn", font_path)
             )
+
     except Exception:
-        app.logger.exception("PDF font registration failed")
+
+        app.logger.exception(
+            "PDF font registration failed"
+        )
+
         return jsonify({
             "message": "بارگذاری فونت PDF با مشکل مواجه شد."
         }), 500
@@ -1212,6 +1465,7 @@ def export_document():
     ]
 
     for line in content.splitlines():
+
         if not line.strip():
             story.append(Spacer(1, 8))
             continue
@@ -1222,17 +1476,24 @@ def export_document():
         if clean_line.startswith("### "):
             clean_line = clean_line[4:]
             is_heading = True
+
         elif clean_line.startswith("## "):
             clean_line = clean_line[3:]
             is_heading = True
+
         elif clean_line.startswith("# "):
             clean_line = clean_line[2:]
             is_heading = True
 
-        parts = re.split(r"(\*\*.*?\*\*)", clean_line)
+        parts = re.split(
+            r"(\*\*.*?\*\*)",
+            clean_line
+        )
+
         formatted_line = ""
 
         for part in parts:
+
             if not part:
                 continue
 
@@ -1242,14 +1503,20 @@ def export_document():
             )
 
             if is_bold:
+
                 part_text = part[2:-2]
+
                 formatted_line += (
                     "<b>"
                     + escape(prepare_rtl(part_text))
                     + "</b>"
                 )
+
             else:
-                formatted_line += escape(prepare_rtl(part))
+
+                formatted_line += escape(
+                    prepare_rtl(part)
+                )
 
         story.append(
             Paragraph(
@@ -1259,9 +1526,13 @@ def export_document():
         )
 
     def add_page_number(canvas, doc):
+
         canvas.saveState()
+
         canvas.setFont("Vazirmatn", 9)
-        canvas.setFillColor(colors.HexColor("#777777"))
+        canvas.setFillColor(
+            colors.HexColor("#777777")
+        )
 
         page_text = prepare_rtl(
             "IranHistory AI | صفحه " + str(doc.page)
@@ -1276,13 +1547,19 @@ def export_document():
         canvas.restoreState()
 
     try:
+
         pdf.build(
             story,
             onFirstPage=add_page_number,
             onLaterPages=add_page_number
         )
+
     except Exception:
-        app.logger.exception("PDF generation failed")
+
+        app.logger.exception(
+            "PDF generation failed"
+        )
+
         return jsonify({
             "message": "ساخت فایل PDF با مشکل مواجه شد."
         }), 500
@@ -1299,8 +1576,11 @@ def export_document():
 
 @app.route("/translate-titles", methods=["POST"])
 def translate_titles():
+
     if "user_id" not in session:
-        return jsonify({"message": "ابتدا وارد حساب شوید."}), 401
+        return jsonify({
+            "message": "ابتدا وارد حساب شوید."
+        }), 401
 
     data = request.get_json(silent=True) or {}
 
@@ -1308,6 +1588,7 @@ def translate_titles():
     language = data.get("language", "fa")
 
     if not isinstance(titles, list):
+
         return jsonify({
             "message": "فهرست عنوان‌ها نامعتبر است."
         }), 400
@@ -1322,12 +1603,17 @@ def translate_titles():
     ]
 
     if not clean_titles:
-        return jsonify({"translations": []})
+        return jsonify({
+            "translations": []
+        })
 
     if language == "fa":
-        return jsonify({"translations": clean_titles})
+        return jsonify({
+            "translations": clean_titles
+        })
 
     try:
+
         response = client.chat.completions.create(
             model="deepseek-chat",
             messages=[
@@ -1361,7 +1647,9 @@ def translate_titles():
         if start == -1 or end == -1:
             raise ValueError("پاسخ ترجمه معتبر نیست.")
 
-        translations = json.loads(content[start:end + 1])
+        translations = json.loads(
+            content[start:end + 1]
+        )
 
         if (
             not isinstance(translations, list)
@@ -1370,11 +1658,18 @@ def translate_titles():
             raise ValueError("ساختار ترجمه معتبر نیست.")
 
         return jsonify({
-            "translations": [str(item) for item in translations]
+            "translations": [
+                str(item)
+                for item in translations
+            ]
         })
 
     except Exception as error:
-        app.logger.exception("Title translation failed: %s", error)
+
+        app.logger.exception(
+            "Title translation failed: %s",
+            error
+        )
 
         return jsonify({
             "message": "ترجمه عنوان‌ها انجام نشد.",
@@ -1383,6 +1678,7 @@ def translate_titles():
 
 
 if __name__ == "__main__":
+
     app.run(
         host="0.0.0.0",
         port=5000,
