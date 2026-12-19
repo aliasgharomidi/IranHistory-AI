@@ -939,3 +939,30 @@ body.english .language-dropdown {
 .account-menu.show {
     display: block;
 }
+
+
+.thinking-message {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.thinking-dots {
+    display: inline-block;
+    animation: thinkingAnimation 1.2s infinite;
+}
+
+@keyframes thinkingAnimation {
+    0%, 20% {
+        opacity: 0.2;
+    }
+
+    50% {
+        opacity: 1;
+    }
+
+    80%, 100% {
+        opacity: 0.2;
+    }
+}
+
