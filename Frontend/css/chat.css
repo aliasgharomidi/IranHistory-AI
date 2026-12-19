@@ -686,8 +686,6 @@ body.english .language-dropdown {
     }
 }
 
-/* دکمه اجرای مجدد */
-
 .retry-button {
     display: inline-flex;
     align-items: center;
@@ -715,12 +713,11 @@ body.english .language-dropdown {
     cursor: not-allowed;
 }
 
-/* فلش رفتن به آخرین پیام */
-
 .scroll-to-bottom {
-    position: absolute;
+    position: fixed;
     bottom: 125px;
-    left: 50%;
+    left: 50vw;
+    right: auto;
     transform: translateX(-50%);
     width: 42px;
     height: 42px;
@@ -734,7 +731,7 @@ body.english .language-dropdown {
     font-size: 24px;
     font-weight: bold;
     cursor: pointer;
-    z-index: 50;
+    z-index: 999;
     box-shadow: 0 4px 15px rgba(0,0,0,0.4);
     transition: background 0.2s, transform 0.2s;
 }
@@ -743,8 +740,6 @@ body.english .language-dropdown {
     background: #e4c36c;
     transform: translateX(-50%) scale(1.08);
 }
-
-/* موبایل و تبلت */
 
 @media (max-width: 1024px) {
     .chat-container {
@@ -1074,8 +1069,6 @@ body.english .language-dropdown {
         font-size: 11px;
     }
 }
-
-/* اسکرول‌بار */
 
 * {
     scrollbar-width: thin;
