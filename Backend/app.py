@@ -842,7 +842,6 @@ def chat():
                     (conversation_id, "assistant", answer)
                 )
 
-                # شناسه دقیق پاسخ تازه‌تولیدشده
                 assistant_message_id = save_cursor.lastrowid
 
                 if conversation_title == "گفت‌وگوی جدید":
@@ -1003,20 +1002,26 @@ def export_document():
             "message": "گفت‌وگویی برای خروجی گرفتن انتخاب نشده است."
         }), 400
 
-    try:
-        conversation_id = int(conversation_id)
-    except (ValueError, TypeError):
+    # شناسه پیام الزامی است؛ انتخاب خودکار آخرین پاسخ ممنوع است.
+    if message_id is None or str(message_id).strip() == "":
         return jsonify({
-            "message": "شناسه گفت‌وگو نامعتبر است."
+            "message": (
+                "شناسه پاسخ برای ساخت فایل ارسال نشده است. "
+                "لطفاً دوباره درخواست خروجی بدهید."
+            )
         }), 400
 
-    if message_id is not None:
-        try:
-            message_id = int(message_id)
-        except (ValueError, TypeError):
-            return jsonify({
-                "message": "شناسه پاسخ نامعتبر است."
-            }), 400
+    try:
+        conversation_id = int(conversation_id)
+        message_id = int(message_id)
+
+        if conversation_id <= 0 or message_id <= 0:
+            raise ValueError("شناسه باید مثبت باشد.")
+
+    except (ValueError, TypeError):
+        return jsonify({
+            "message": "شناسه گفت‌وگو یا پاسخ نامعتبر است."
+        }), 400
 
     if language not in ["fa", "parsi", "en"]:
         language = "fa"
@@ -1036,41 +1041,37 @@ def export_document():
                 "message": "گفت‌وگو پیدا نشد یا دسترسی ندارید."
             }), 404
 
-        # اگر شناسه پاسخ مشخص شده باشد، دقیقاً همان پاسخ انتخاب می‌شود.
-        if message_id is not None:
-            cursor.execute(
-                """
-                SELECT message
-                FROM messages
-                WHERE id = %s
-                  AND conversation_id = %s
-                  AND sender = 'assistant'
-                LIMIT 1
-                """,
-                (message_id, conversation_id)
-            )
-        else:
-            # برای درخواست خروجی از پاسخ قبلی
-            cursor.execute(
-                """
-                SELECT message
-                FROM messages
-                WHERE conversation_id = %s
-                  AND sender = 'assistant'
-                ORDER BY id DESC
-                LIMIT 1
-                """,
-                (conversation_id,)
-            )
+        # فقط همان پیام مشخص‌شده از همان گفت‌وگو قابل خروجی گرفتن است.
+        cursor.execute(
+            """
+            SELECT id, message
+            FROM messages
+            WHERE id = %s
+              AND conversation_id = %s
+              AND sender = 'assistant'
+            LIMIT 1
+            """,
+            (message_id, conversation_id)
+        )
 
-        last_answer = cursor.fetchone()
+        selected_message = cursor.fetchone()
 
-        if not last_answer or not last_answer.get("message", "").strip():
+        if not selected_message:
             return jsonify({
-                "message": "هنوز پاسخی برای خروجی گرفتن وجود ندارد."
+                "message": (
+                    "پاسخ انتخاب‌شده پیدا نشد. "
+                    "لطفاً پاسخ موردنظر را دوباره انتخاب کنید."
+                )
+            }), 404
+
+        content = selected_message["message"]
+
+        if not content or not content.strip():
+            return jsonify({
+                "message": "محتوای پاسخ برای خروجی گرفتن خالی است."
             }), 400
 
-        content = last_answer["message"].strip()
+        content = content.strip()
 
     except Exception:
         app.logger.exception("Export content lookup failed")
