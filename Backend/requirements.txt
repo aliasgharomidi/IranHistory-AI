@@ -7,3 +7,6 @@ PyMySQL
 mysql-connector-python
 gunicorn
 openai
+reportlab
+arabic-reshaper
+python-bidi
