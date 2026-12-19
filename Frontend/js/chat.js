@@ -167,8 +167,9 @@ async function saveFileToDatabase(file) {
 
     return new Promise((resolve, reject) => {
         const transaction = database.transaction(DB_STORE, "readwrite");
+        const store = transaction.objectStore(DB_STORE);
 
-        transaction.objectStore(DB_STORE).put({
+        store.put({
             id: "selectedFile",
             file: file,
             name: file.name,
@@ -212,7 +213,6 @@ async function deleteFileFromDatabase() {
 
     return new Promise((resolve, reject) => {
         const transaction = database.transaction(DB_STORE, "readwrite");
-
         transaction.objectStore(DB_STORE).delete("selectedFile");
 
         transaction.oncomplete = () => {
@@ -265,6 +265,11 @@ function initChat() {
         document.body.appendChild(scrollDownButton);
     }
 
+    scrollDownButton.style.position = "fixed";
+    scrollDownButton.style.left = "50%";
+    scrollDownButton.style.right = "auto";
+    scrollDownButton.style.transform = "translateX(-50%)";
+
     function resetTyping() {
         if (typingTimer) clearTimeout(typingTimer);
 
@@ -303,8 +308,7 @@ function initChat() {
 
             if (
                 messages &&
-                messages.scrollHeight - messages.scrollTop -
-                messages.clientHeight < 100
+                messages.scrollHeight - messages.scrollTop - messages.clientHeight < 100
             ) {
                 messages.scrollTop = messages.scrollHeight;
             }
@@ -330,6 +334,7 @@ function initChat() {
         if (fullText.length > queuedFullText.length) {
             const newText = fullText.slice(queuedFullText.length);
             queuedFullText = fullText;
+
             typingQueue.push(...(newText.match(/\s+|[^\s]+/g) || []));
         }
 
@@ -584,7 +589,7 @@ function initChat() {
                 ? "Click to copy"
                 : "برای کپی کردن متن کلیک کنید";
 
-            message.addEventListener("click", event => {
+            message.addEventListener("click", function(event) {
                 if (event.target.closest("a, button")) return;
                 copyMessageText(message);
             });
@@ -629,7 +634,7 @@ function initChat() {
 
     async function retryPreviousRequest(requestData) {
         if (!requestData || !requestData.userMessageId) {
-            throw new Error(translations[selectedLanguage].retryError);
+            return;
         }
 
         const response = await fetch(API + "/chat/retry", {
@@ -652,19 +657,25 @@ function initChat() {
             data = await response.json();
         } catch (error) {}
 
-        const serverMessage = String(
+        const errorText = String(
             data.message || data.error || ""
-        );
+        ).toLowerCase();
 
-        if (
+        const missingMessage =
             response.status === 404 &&
-            /message.*not found|user message.*not found|پیام.*(یافت|وجود).*نشد|پیام.*پیدا.*نشد/i.test(serverMessage)
-        ) {
-            return;
-        }
+            (
+                errorText.includes("not found") ||
+                errorText.includes("یافت نشد") ||
+                errorText.includes("وجود ندارد") ||
+                errorText.includes("message")
+            );
+
+        if (missingMessage) return;
 
         throw new Error(
-            serverMessage || translations[selectedLanguage].retryError
+            data.message ||
+            data.error ||
+            translations[selectedLanguage].retryError
         );
     }
 
@@ -699,11 +710,7 @@ function initChat() {
                 await retryPreviousRequest(requestData);
 
                 const userExists = currentRawMessages.some(item =>
-                    item.localRequestId === requestData.localRequestId ||
-                    (
-                        item.sender === "user" &&
-                        item.message === requestData.displayedMessage
-                    )
+                    item.localRequestId === requestData.localRequestId
                 );
 
                 if (!userExists) {
@@ -860,6 +867,8 @@ function initChat() {
         message.appendChild(document.createElement("br"));
         message.appendChild(link);
         messages.appendChild(message);
+
+        return message;
     }
 
     function appendConversationItem(item) {
@@ -974,10 +983,7 @@ function initChat() {
                 }
             }
         } catch (error) {
-            if (
-                loading &&
-                Number(conversationForExport) === Number(currentConversationId)
-            ) {
+            if (loading && loading.isConnected) {
                 loading.textContent = error.message ||
                     translations[language].exportError;
             }
@@ -1084,20 +1090,22 @@ function initChat() {
         if (!activeRequest) return;
 
         const request = activeRequest;
-        const isVisibleConversation =
-            Number(request.conversationId) === Number(currentConversationId);
 
         request.stopped = true;
 
+        const isCurrentConversation =
+            Number(request.conversationId) === Number(currentConversationId);
+
         retryData = request.retryData;
-        retryRequestsByConversation[String(request.conversationId)] =
-            request.retryData;
+        retryRequestsByConversation[String(request.conversationId)] = request.retryData;
 
         if (request.loading && request.loading.isConnected) {
             request.loading.remove();
         }
 
-        if (isVisibleConversation) {
+        resetTyping();
+
+        if (isCurrentConversation) {
             if (request.answerElement && request.answerElement.isConnected) {
                 request.answerElement.textContent =
                     request.latestAnswer || translations[selectedLanguage].stopped;
@@ -1113,23 +1121,9 @@ function initChat() {
 
                 addRetryButton(stoppedMessage, request.retryData);
             }
-        } else {
-            const conversationMessages =
-                request.conversationMessages || [];
-
-            conversationMessages.push({
-                id: null,
-                localRequestId: request.retryData.localRequestId,
-                message: request.latestAnswer ||
-                    translations[selectedLanguage].stopped,
-                sender: "assistant"
-            });
-
-            request.conversationMessages = conversationMessages;
         }
 
         activeRequest = null;
-        resetTyping();
         updateSendButton();
 
         let cancelPromise = null;
@@ -1215,9 +1209,7 @@ function initChat() {
                 item.className = "history-item";
                 item.textContent = titles[index];
 
-                if (
-                    Number(conversation.id) === Number(currentConversationId)
-                ) {
+                if (Number(conversation.id) === Number(currentConversationId)) {
                     item.classList.add("active");
                 }
 
@@ -1352,11 +1344,8 @@ function initChat() {
 
             if (pendingRetry) {
                 const userExists = currentRawMessages.some(item =>
-                    item.localRequestId === pendingRetry.localRequestId ||
-                    (
-                        item.sender === "user" &&
-                        item.message === pendingRetry.displayedMessage
-                    )
+                    item.message === pendingRetry.displayedMessage &&
+                    item.sender === "user"
                 );
 
                 if (!userExists) {
@@ -1368,12 +1357,12 @@ function initChat() {
                     });
                 }
 
-                const answerExists = currentRawMessages.some(item =>
+                const assistantExists = currentRawMessages.some(item =>
                     item.localRequestId === pendingRetry.localRequestId &&
                     item.sender === "assistant"
                 );
 
-                if (!answerExists) {
+                if (!assistantExists) {
                     currentRawMessages.push({
                         id: null,
                         localRequestId: pendingRetry.localRequestId,
@@ -1385,6 +1374,7 @@ function initChat() {
             }
 
             const savedExports = exportLinksByConversation[String(id)] || [];
+
             savedExports.forEach(item => currentRawMessages.push(item));
 
             renderConversation();
@@ -1466,21 +1456,18 @@ function initChat() {
         removeFile.addEventListener("click", clearSelectedFile);
     }
 
-    async function readChatResponse(
-        response,
-        onChunk,
-        signal,
-        onEvent,
-        isValid
-    ) {
-        function canContinue() {
-            return !(signal && signal.aborted) &&
-                (!isValid || isValid());
-        }
-
+    async function readChatResponse(response, onChunk, signal, onEvent) {
         const contentType = (
             response.headers.get("content-type") || ""
         ).toLowerCase();
+
+        function checkAborted() {
+            if (signal && signal.aborted) {
+                throw new DOMException("Aborted", "AbortError");
+            }
+        }
+
+        checkAborted();
 
         if (!response.ok) {
             let errorMessage = translations[selectedLanguage].chatError;
@@ -1496,13 +1483,13 @@ function initChat() {
         if (contentType.includes("application/json")) {
             const data = await response.json();
 
-            if (!canContinue()) {
-                throw new DOMException("Aborted", "AbortError");
-            }
+            checkAborted();
 
             if (onEvent) onEvent(data);
 
-            if (data.answer && onChunk && canContinue()) {
+            checkAborted();
+
+            if (data.answer && onChunk) {
                 onChunk(data.answer);
             }
 
@@ -1521,9 +1508,7 @@ function initChat() {
         let finalData = {};
 
         function processEvent(eventText) {
-            if (!canContinue()) {
-                throw new DOMException("Aborted", "AbortError");
-            }
+            checkAborted();
 
             const lines = eventText.split(/\r?\n/);
             const dataLines = lines.filter(line =>
@@ -1545,7 +1530,10 @@ function initChat() {
             } catch (error) {
                 answer += payloadText;
 
-                if (onChunk && canContinue()) onChunk(answer);
+                checkAborted();
+
+                if (onChunk) onChunk(answer);
+
                 return;
             }
 
@@ -1553,11 +1541,11 @@ function initChat() {
 
             finalData = Object.assign(finalData, payload);
 
-            if (onEvent && canContinue()) onEvent(payload);
+            checkAborted();
 
-            if (!canContinue()) {
-                throw new DOMException("Aborted", "AbortError");
-            }
+            if (onEvent) onEvent(payload);
+
+            checkAborted();
 
             if (payload.type === "error" || payload.error) {
                 throw new Error(
@@ -1573,25 +1561,25 @@ function initChat() {
             ) {
                 answer += payload.content;
 
-                if (onChunk && canContinue()) onChunk(answer);
+                checkAborted();
+
+                if (onChunk) onChunk(answer);
             } else if (typeof payload.answer === "string") {
                 answer = payload.answer;
 
-                if (onChunk && canContinue()) onChunk(answer);
+                checkAborted();
+
+                if (onChunk) onChunk(answer);
             }
         }
 
         try {
             while (true) {
-                if (!canContinue()) {
-                    throw new DOMException("Aborted", "AbortError");
-                }
+                checkAborted();
 
                 const result = await reader.read();
 
-                if (!canContinue()) {
-                    throw new DOMException("Aborted", "AbortError");
-                }
+                checkAborted();
 
                 if (result.done) {
                     buffer += decoder.decode();
@@ -1605,7 +1593,10 @@ function initChat() {
                 const events = buffer.split(/\r?\n\r?\n/);
                 buffer = events.pop() || "";
 
-                events.forEach(processEvent);
+                for (const eventText of events) {
+                    checkAborted();
+                    processEvent(eventText);
+                }
             }
         } catch (error) {
             try {
@@ -1615,13 +1606,13 @@ function initChat() {
             throw error;
         }
 
+        checkAborted();
+
         if (buffer.trim()) {
             processEvent(buffer);
         }
 
-        if (!canContinue()) {
-            throw new DOMException("Aborted", "AbortError");
-        }
+        checkAborted();
 
         if (!answer && typeof finalData.answer === "string") {
             answer = finalData.answer;
@@ -1636,6 +1627,7 @@ function initChat() {
         }
 
         finalData.answer = answer;
+
         return finalData;
     }
 
@@ -1655,6 +1647,49 @@ function initChat() {
         const exportRequest = !fileToSend
             ? detectExportRequest(originalQuestion)
             : null;
+
+        if (exportRequest && !exportRequest.generateFirst) {
+            if (messageInput) {
+                messageInput.value = "";
+            }
+
+            if (!currentConversationId) {
+                addMessage(
+                    translations[selectedLanguage].exportNoAnswer,
+                    "ai"
+                );
+                return;
+            }
+
+            try {
+                const targetMessageId = await findPreviousExportTarget(
+                    currentConversationId
+                );
+
+                if (!targetMessageId) {
+                    addMessage(
+                        translations[selectedLanguage].exportNoAnswer,
+                        "ai"
+                    );
+                    return;
+                }
+
+                await exportLastAnswer(
+                    exportRequest.format,
+                    true,
+                    targetMessageId
+                );
+            } catch (error) {
+                console.log("Export request error:", error);
+                addMessage(
+                    error.message || translations[selectedLanguage].exportError,
+                    "ai",
+                    false
+                );
+            }
+
+            return;
+        }
 
         let exportAfterAnswer = null;
         let exportTargetMessageId = null;
@@ -1680,29 +1715,12 @@ function initChat() {
 
         const conversationForRequest = currentConversationId;
 
-        if (exportAfterAnswer && !exportUsesNewAnswer) {
-            try {
-                exportTargetMessageId = await findPreviousExportTarget(
-                    conversationForRequest
-                );
-            } catch (error) {
-                console.log("Find export target error:", error);
-                addMessage(
-                    translations[selectedLanguage].exportNoAnswer,
-                    "ai"
-                );
-                return;
-            }
-        }
-
         const localRequestId = isRetry && previousRequest
             ? previousRequest.localRequestId
-            : "request-" + Date.now() + "-" +
-                Math.random().toString(36).slice(2);
+            : "request-" + Date.now() + "-" + Math.random().toString(36).slice(2);
 
         const generationId =
-            "generation-" + Date.now() + "-" +
-            Math.random().toString(36).slice(2);
+            "generation-" + Date.now() + "-" + Math.random().toString(36).slice(2);
 
         const formData = new FormData();
 
@@ -1717,7 +1735,7 @@ function initChat() {
 
         const displayedMessage = fileToSend
             ? (originalQuestion ? originalQuestion + "\n" : "") +
-                translations[languageForDisplay].file + " " + fileToSend.name
+              translations[languageForDisplay].file + " " + fileToSend.name
             : originalQuestion;
 
         if (messageInput) {
@@ -1749,11 +1767,7 @@ function initChat() {
 
         if (isRetry) {
             const userExists = currentRawMessages.some(item =>
-                item.localRequestId === localRequestId ||
-                (
-                    item.sender === "user" &&
-                    item.message === displayedMessage
-                )
+                item.localRequestId === localRequestId
             );
 
             if (!userExists) {
@@ -1792,25 +1806,14 @@ function initChat() {
                 signal: request.controller.signal
             });
 
-            if (
-                request.stopped ||
-                activeRequest !== request
-            ) {
+            if (activeRequest !== request || request.stopped) {
                 throw new DOMException("Aborted", "AbortError");
             }
 
             const data = await readChatResponse(
                 response,
                 answer => {
-                    if (
-                        activeRequest !== request ||
-                        request.stopped ||
-                        request.controller.signal.aborted ||
-                        Number(request.conversationId) !==
-                            Number(currentConversationId)
-                    ) {
-                        return;
-                    }
+                    if (activeRequest !== request || request.stopped) return;
 
                     request.latestAnswer = answer;
                     request.retryData.latestAnswer = answer;
@@ -1829,47 +1832,26 @@ function initChat() {
                 },
                 request.controller.signal,
                 payload => {
-                    if (
-                        request.stopped ||
-                        activeRequest !== request
-                    ) {
-                        return;
-                    }
+                    if (activeRequest !== request || request.stopped) return;
 
                     if (payload.type === "start") {
-                        requestData.userMessageId =
-                            payload.user_message_id || requestData.userMessageId;
-
+                        requestData.userMessageId = payload.user_message_id;
                         requestData.generationId =
                             payload.generation_id || generationId;
 
                         request.generationId = requestData.generationId;
                     }
-                },
-                () => activeRequest === request && !request.stopped
+                }
             );
 
-            if (
-                request.stopped ||
-                activeRequest !== request ||
-                request.controller.signal.aborted
-            ) {
-                return;
-            }
+            if (activeRequest !== request || request.stopped) return;
 
             await finishTyping();
 
-            if (
-                activeRequest !== request ||
-                request.stopped ||
-                request.controller.signal.aborted
-            ) {
-                return;
-            }
+            if (activeRequest !== request || request.stopped) return;
 
             if (
-                Number(conversationForRequest) !==
-                Number(currentConversationId)
+                Number(conversationForRequest) !== Number(currentConversationId)
             ) {
                 return;
             }
@@ -1894,14 +1876,12 @@ function initChat() {
                 sender: "assistant"
             });
 
-            if (selectedFile === fileToSend) {
+            if (selectedFile === fileToSend && fileToSend) {
                 await clearSelectedFile();
             }
 
             retryData = null;
-            delete retryRequestsByConversation[
-                String(conversationForRequest)
-            ];
+            delete retryRequestsByConversation[String(conversationForRequest)];
 
             renderConversation();
             await loadConversations();
@@ -1928,11 +1908,7 @@ function initChat() {
                 }
             }
         } catch (error) {
-            if (
-                error.name === "AbortError" ||
-                request.stopped ||
-                request.controller.signal.aborted
-            ) {
+            if (error.name === "AbortError" || request.stopped) {
                 return;
             }
 
@@ -1945,18 +1921,13 @@ function initChat() {
             const errorMessage = error.message ||
                 translations[selectedLanguage].chatError;
 
-            retryRequestsByConversation[
-                String(conversationForRequest)
-            ] = request.retryData;
+            retryRequestsByConversation[String(conversationForRequest)] =
+                request.retryData;
 
             if (
-                Number(conversationForRequest) ===
-                Number(currentConversationId)
+                Number(conversationForRequest) === Number(currentConversationId)
             ) {
-                if (
-                    request.answerElement &&
-                    request.answerElement.isConnected
-                ) {
+                if (request.answerElement && request.answerElement.isConnected) {
                     request.answerElement.textContent =
                         request.latestAnswer || errorMessage;
 
@@ -1984,8 +1955,7 @@ function initChat() {
 
             if (
                 messageInput &&
-                Number(conversationForRequest) ===
-                    Number(currentConversationId)
+                Number(conversationForRequest) === Number(currentConversationId)
             ) {
                 messageInput.focus();
             }
@@ -1996,8 +1966,7 @@ function initChat() {
         sendButton.addEventListener("click", () => {
             if (
                 activeRequest &&
-                Number(activeRequest.conversationId) ===
-                    Number(currentConversationId)
+                Number(activeRequest.conversationId) === Number(currentConversationId)
             ) {
                 stopCurrentRequest();
                 return;
@@ -2020,7 +1989,9 @@ function initChat() {
     }
 
     if (newChatButton) {
-        newChatButton.addEventListener("click", openNameModal);
+        newChatButton.addEventListener("click", () => {
+            openNameModal();
+        });
     }
 
     if (messages) {
@@ -2052,8 +2023,7 @@ function initChat() {
 
         document.addEventListener("click", event => {
             if (window.innerWidth <= 1024) {
-                const clickedOutside =
-                    !sidebar.contains(event.target) &&
+                const clickedOutside = !sidebar.contains(event.target) &&
                     !sidebarToggle.contains(event.target);
 
                 if (
@@ -2123,29 +2093,20 @@ function initChat() {
         });
     }
 
-    isRestoringFile = true;
-
     getFileFromDatabase()
         .then(file => {
             if (file) {
                 updateFilePreview(file);
 
                 if (fileInput) {
-                    try {
-                        const transfer = new DataTransfer();
-                        transfer.items.add(file);
-                        fileInput.files = transfer.files;
-                    } catch (error) {
-                        console.log("File input restore error:", error);
-                    }
+                    const transfer = new DataTransfer();
+                    transfer.items.add(file);
+                    fileInput.files = transfer.files;
                 }
             }
         })
         .catch(error => {
             console.log("Restore file error:", error);
-        })
-        .finally(() => {
-            isRestoringFile = false;
         });
 
     fetch(API + "/profile", {
